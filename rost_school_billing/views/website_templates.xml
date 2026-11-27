@@ -381,11 +381,12 @@
                                             </div>
                                             <label class="col-md-3 col-lg-2 col-form-label text-md-end"
                                                    for="parent_passport_dept_code">
-                                                Код подразделения
+                                                Код подразделения <span class="text-danger">*</span>
                                             </label>
                                             <div class="col-md-4 col-lg-3">
                                                 <input class="form-control"
                                                        type="text"
+                                                       required="required"
                                                        id="parent_passport_dept_code"
                                                        name="parent_passport_dept_code"
                                                        placeholder="780-006"
@@ -488,14 +489,13 @@
                                         <div class="row mb-3">
                                             <label class="col-md-3 col-lg-2 col-form-label text-md-end"
                                                    for="policy">
-                                                Медицинский полис <span class="text-danger">*</span>
+                                                Медицинский полис
                                             </label>
                                             <div class="col-md-9 col-lg-10">
                                                 <input class="form-control"
                                                        type="file" id="policy"
                                                        name="policy"
-                                                       accept=".pdf,.jpg,.jpeg,.png,.heic,.heif"
-                                                       t-att-required="not has_doc['policy']"/>
+                                                       accept=".pdf,.jpg,.jpeg,.png,.heic,.heif"/>
                                                 <div class="form-text"
                                                      t-if="has_doc['policy']">
                                                     Файл уже загружен — новый заменит его.
@@ -506,7 +506,7 @@
                                         <div class="row mb-3">
                                             <label class="col-md-3 col-lg-2 col-form-label text-md-end">
                                                 Свидетельство о рождении
-                                                или паспорт ребёнка <span class="text-danger">*</span>
+                                                или паспорт ребёнка
                                             </label>
                                             <div class="col-md-9 col-lg-10">
                                                 <div class="mb-2">
@@ -532,7 +532,8 @@
                                                 <div class="form-text">
                                                     До 14 лет — свидетельство о
                                                     рождении, с 14 лет — паспорт.
-                                                    Нужен один из двух документов.
+                                                    Необязательно: можно приложить
+                                                    позже.
                                                     <t t-if="has_doc['birth_cert']">
                                                         Свидетельство уже загружено —
                                                         новый файл заменит его.
@@ -540,27 +541,6 @@
                                                     <t t-if="has_doc['child_passport']">
                                                         Паспорт ребёнка уже загружен —
                                                         новый файл заменит его.
-                                                    </t>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div class="row mb-3">
-                                            <label class="col-md-3 col-lg-2 col-form-label text-md-end"
-                                                   for="passport">
-                                                Паспорт заявителя <span class="text-danger">*</span>
-                                            </label>
-                                            <div class="col-md-9 col-lg-10">
-                                                <input class="form-control"
-                                                       type="file" id="passport"
-                                                       name="passport"
-                                                       accept=".pdf,.jpg,.jpeg,.png,.heic,.heif"
-                                                       t-att-required="not has_doc['passport']"/>
-                                                <div class="form-text">
-                                                    Сканы страницы с фото и страницы
-                                                    с пропиской.
-                                                    <t t-if="has_doc['passport']">
-                                                        Файл уже загружен — новый заменит его.
                                                     </t>
                                                 </div>
                                             </div>
@@ -648,12 +628,11 @@
                                                            type="checkbox"
                                                            id="consent_psych"
                                                            name="consent_psych"
-                                                           required="required"
                                                            t-att-checked="values['consent_psych']"/>
                                                     <label class="form-check-label"
                                                            for="consent_psych">
                                                         Согласен(на) на психологическое
-                                                        сопровождение ребёнка <span class="text-danger">*</span>
+                                                        сопровождение ребёнка
                                                     </label>
                                                 </div>
                                                 <details class="small text-muted ms-4 mb-3">

@@ -9,8 +9,9 @@ MAX_FILE_SIZE = 10 * 1024 * 1024
 # Запас сверху на все файлы формы сразу: проверяем до чтения в память.
 MAX_TOTAL_SIZE = 50 * 1024 * 1024
 ALLOWED_EXT = {'pdf', 'jpg', 'jpeg', 'png', 'heic', 'heif'}
-# Что принимает форма: обязательные СНИЛС и полис, свидетельство о
-# рождении / паспорт ребёнка, скан паспорта заявителя + «другие».
+# Что принимает форма: обязателен только скан СНИЛС; полис, свидетельство
+# о рождении / паспорт ребёнка, «другие» — по желанию. Скан паспорта
+# заявителя не собираем: паспортные данные вводятся текстом.
 DOC_TYPES = {
     'snils': 'СНИЛС (скан)',
     'policy': 'Медицинский полис',
@@ -40,6 +41,7 @@ REQUIRED_FIELDS = (
     ('parent_passport_number', 'Паспорт заявителя: серия и номер'),
     ('parent_passport_issued_by', 'Паспорт заявителя: кем выдан'),
     ('parent_passport_issue_date', 'Паспорт заявителя: дата выдачи'),
+    ('parent_passport_dept_code', 'Паспорт заявителя: код подразделения'),
 )
 # Поля-даты: в форму и из формы ходят строкой ISO.
 DATE_FIELDS = ('child_birth_date', 'parent_birth_date',
@@ -49,6 +51,9 @@ CONSENTS = (
     ('consent_psych', 'Согласие на психологическое сопровождение'),
     ('consent_terms', 'Согласие с условиями договора'),
 )
+# Согласие на психологическое сопровождение — по желанию (29.11.2026):
+# галочка есть, но submit без неё проходит.
+REQUIRED_CONSENTS = ('personal_data_consent', 'consent_terms')
 
 
 def _digits(value):
@@ -340,26 +345,17 @@ class ZayavlenieController(http.Controller):
                     'ученика не создать. Оставьте поле пустым или укажите '
                     'второй адрес.'))
         for key, label in CONSENTS:
-            if not values.get(key):
+            if key in REQUIRED_CONSENTS and not values.get(key):
                 errors.append(_('Отметьте «%s».') % label)
 
         files = self._read_uploads(errors)
         photos = self._read_photos(errors)
         existing = request.env['ir.attachment'].sudo().search(
             lead._zayavlenie_attachment_domain())
-        for doc_type, label in (
-                ('snils', 'СНИЛС (скан)'),
-                ('policy', 'Медицинский полис'),
-                ('passport', 'Паспорт заявителя (скан)')):
-            if not files.get(doc_type) and not self._has_doc(
-                    existing, doc_type):
-                errors.append(_('Приложите файл «%s».') % label)
-        child_id_uploaded = bool(files.get('birth_cert')
-                                 or files.get('child_passport'))
-        if not child_id_uploaded and not self._has_doc(
-                existing, 'birth_cert', 'child_passport'):
-            errors.append(_(
-                'Приложите свидетельство о рождении или паспорт ребёнка.'))
+        # Обязателен только СНИЛС. Полис, свидетельство о рождении /
+        # паспорт ребёнка и скан паспорта заявителя — по желанию.
+        if not files.get('snils') and not self._has_doc(existing, 'snils'):
+            errors.append(_('Приложите файл «СНИЛС (скан)».'))
 
         if errors:
             return self._render(
