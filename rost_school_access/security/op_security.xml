@@ -226,6 +226,36 @@
         <field name="perm_unlink" eval="False"/>
     </record>
 
+    <!-- Родитель видит оценки своих детей (op.subject.grades). Группа
+         «Родитель» имплисит «Ученик», поэтому без этого правила
+         student_own_grades_rule сужает выдачу до student_id.user_id =
+         user.id и родитель видит пустой дашборд успеваемости. -->
+    <record model="ir.rule" id="parent_children_grades_rule">
+        <field name="name">Parents: Own Children Grades Only</field>
+        <field name="model_id" ref="openeducat_attendance.model_op_subject_grades"/>
+        <field name="groups" eval="[(4, ref('group_op_parent_rost'))]"/>
+        <field name="domain_force">[('student_id.user_id', 'in', user.child_ids.ids)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <!-- Строки электронного дневника: родитель видит только строки
+         своих детей. Без этого правила student_no_attendance_line_rule
+         (group_op_students, которую «Родитель» имплисит) оставляет
+         родителю ноль строк. -->
+    <record model="ir.rule" id="parent_children_attendance_line_rule">
+        <field name="name">Parents: Own Children Attendance Lines Only</field>
+        <field name="model_id" ref="openeducat_attendance.model_op_attendance_line"/>
+        <field name="groups" eval="[(4, ref('group_op_parent_rost'))]"/>
+        <field name="domain_force">[('student_id.user_id', 'in', user.child_ids.ids)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
     <!-- Своя карточка родителя: read только своей записи op.parent
          (своя — где он указан юзером, либо где контакт = его партнёр:
          старые записи могли создать без аккаунта). -->
