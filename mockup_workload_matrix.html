@@ -1,0 +1,379 @@
+<style>
+  :root{
+    --purple:#714B67; --teal:#017e84; --bg:#f8f9fa; --line:#dee2e6;
+    --hdr:#f4f1f5; --grp:#e9e5ea; --warn:#fff3cd; --warn-t:#997404;
+  }
+  *{box-sizing:border-box}
+  body{margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:#212529; padding:24px 16px 64px}
+  .wrap{max-width:1280px; margin:0 auto}
+  h1{font-size:22px; margin:0 0 4px; color:var(--purple)}
+  .sub{color:#6c757d; font-size:13px; margin:0 0 20px}
+  h2{font-size:16px; margin:28px 0 10px; color:#343a40}
+  .card{background:#fff; border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin-bottom:14px}
+  .badge{display:inline-block; font-size:11px; font-weight:700; letter-spacing:.4px; padding:2px 8px; border-radius:10px; margin-right:8px; vertical-align:1px}
+  .b-std{background:#d1e7dd; color:#0f5132}
+  .b-field{background:var(--warn); color:var(--warn-t)}
+  .b-dev{background:#e2d9f3; color:#432874}
+  .desc{font-size:13.5px; margin:8px 0 10px}
+  .pc{display:flex; gap:24px; flex-wrap:wrap; font-size:12.5px; margin:0 0 12px}
+  .pc ul{margin:4px 0; padding-left:18px}
+  .pc .pros{color:#0f5132} .pc .cons{color:#842029}
+  .pc h4{margin:0; font-size:12px; text-transform:uppercase; letter-spacing:.4px; color:#6c757d}
+  .twrap{overflow-x:auto; border:1px solid var(--line); border-radius:6px; background:#fff}
+  table{border-collapse:collapse; font-size:12.5px; width:100%}
+  th,td{border:1px solid var(--line); padding:4px 8px; white-space:nowrap}
+  thead th{background:var(--hdr); font-weight:700; text-align:center}
+  thead th.day{background:var(--grp); color:var(--purple)}
+  td.hdr,th.hdr{background:#fbfafc; text-align:left; font-weight:600}
+  tr.grp-t td{background:var(--grp); font-weight:700; cursor:pointer}
+  tr.grp-s td{background:var(--hdr); font-weight:600; cursor:pointer}
+  td.num{text-align:center; min-width:30px; color:#adb5bd}
+  td.one{color:var(--purple); font-weight:700}
+  td.warn{background:var(--warn); color:var(--warn-t); font-weight:700}
+  td.cls{text-align:center; font-weight:600; color:#343a40}
+  td.cls.comb{background:#e7f1f2; color:var(--teal)}
+  .tw{color:#6c757d; font-size:11px}
+  .tabs{display:flex; gap:6px; flex-wrap:wrap; margin:18px 0 14px; position:sticky; top:0; background:var(--bg); padding:8px 0; z-index:5}
+  .tabs button{border:1px solid var(--line); background:#fff; border-radius:18px; padding:7px 14px; font-size:13px; cursor:pointer; color:#495057}
+  .tabs button.on{background:var(--purple); border-color:var(--purple); color:#fff; font-weight:600}
+  .panel{display:none} .panel.on{display:block}
+  details{margin-top:12px; font-size:13px}
+  summary{cursor:pointer; color:var(--teal); font-weight:600}
+  pre{background:#2b2b2b; color:#e6e6e6; border-radius:6px; padding:10px 12px; font-size:12px; overflow-x:auto}
+  .note{font-size:12.5px; color:#6c757d; margin-top:10px}
+  table.sum td,table.sum th{white-space:normal; font-size:12.5px}
+  table.sum th{background:var(--hdr)}
+  .rec{border-left:4px solid var(--teal); background:#e7f1f2; padding:10px 14px; border-radius:0 6px 6px 0; font-size:13.5px; margin:14px 0}
+  .hidden{display:none}
+  .tri{display:inline-block; width:14px; color:var(--purple)}
+</style>
+
+<div class="wrap">
+  <h1>Отчёт нагрузки для завуча — мокапы вариантов</h1>
+  <p class="sub">Данные — реальная выборка из БД (неделя 30.11–05.12.2026, 4 учителя, 70 уроков, включая совмещённые). Ширина колонок разная по дням — как требует завуч. Кликайте по строкам-группам, чтобы сворачивать, как в pivot.</p>
+
+  <div class="rec"><b>Короткий вывод:</b> если совмещённые классы можно разнести по строкам, лучший стандартный вариант — <b>А</b> (класс третьим уровнем строк, ячейка «1»). Он даёт полный обзор без единой строчки кода. <b>Б</b> — компактная нагрузка по дням. <b>Е</b> — только если завуч настаивает на формате фото 1:1.</div>
+
+  <h2>Сводка</h2>
+  <div class="twrap"><table class="sum">
+    <tr><th>Вариант</th><th>Строки</th><th>Колонки</th><th>Ячейка</th><th>Доработка</th><th>Ограничения</th></tr>
+    <tr><td><b>А</b> · pivot, класс в строках</td><td>учитель → предмет → класс</td><td>день → урок</td><td>1 (урок есть)</td><td>нет, настройка view</td><td>таблица выше; класс читается из заголовка строки</td></tr>
+    <tr><td><b>Б</b> · pivot, нагрузка</td><td>учитель → предмет</td><td>день</td><td>кол-во уроков</td><td>нет</td><td>не видно классы и номера уроков (детали по клику)</td></tr>
+    <tr><td><b>В</b> · pivot, номер урока в ячейке</td><td>учитель → предмет</td><td>день → класс</td><td>номер урока</td><td>одно вычисляемое поле</td><td>парные уроки одного предмета с одним классом в один день теряются (⚠)</td></tr>
+    <tr><td><b>Г</b> · список с группировкой</td><td>группы учитель → предмет</td><td>класс / день / урок</td><td>—</td><td>нет</td><td>не матрица; обзор скроллом</td></tr>
+    <tr><td><b>Е</b> · матрица как на фото</td><td>учитель → предмет</td><td>день → урок</td><td>классы («10А,11А»)</td><td>QWeb-отчёт / OWL-сетка</td><td>разработка</td></tr>
+  </table></div>
+
+  <div class="tabs">
+    <button data-p="a" class="on">А · Класс в строках</button>
+    <button data-p="b">Б · Нагрузка по дням</button>
+    <button data-p="c">В · Урок в ячейке</button>
+    <button data-p="d">Г · Список</button>
+    <button data-p="e">Е · Как на фото</button>
+  </div>
+
+  <div class="panel on" id="p-a">
+    <div class="card">
+      <span class="badge b-std">СТАНДАРТНЫЙ PIVOT</span><b>А. Класс — третий уровень строк</b>
+      <p class="desc">Та же геометрия, что на фото, но класс вынесен из ячейки в заголовок строки. Совмещённый урок «10А+11А» — две соседние строки с «1» в одной колонке (как и просили: не обязательно в одной строке). Ячейка — count = 1. Ширина дня своя, строится из данных.</p>
+      <div class="pc">
+        <div class="pros"><h4>Плюсы</h4><ul><li>ноль разработки — только переставить поля в pivot</li><li>вся информация фото: кто, что, у кого, когда</li><li>сворачивание учителей/предметов, итоги по группам</li><li>клик по ячейке открывает уроки (drill-down)</li></ul></div>
+        <div class="cons"><h4>Минусы</h4><ul><li>строк больше (уровень классов)</li><li>в ячейке «1», а не название класса</li></ul></div>
+      </div>
+      <div class="twrap" id="t-a"></div>
+      <p class="note">Строки можно переставить и иначе, например класс → учитель → предмет — обзор нагрузки по классам. Всё тот же стандартный pivot.</p>
+      <details><summary>Как получить в Odoo (архитектура view)</summary>
+<pre>&lt;pivot string="Нагрузка недели"&gt;
+    &lt;field name="faculty_surname" type="row"/&gt;
+    &lt;field name="subject_id"     type="row"/&gt;
+    &lt;field name="batch_id"       type="row"/&gt;
+    &lt;field name="days_id"        type="col"/&gt;
+    &lt;field name="timing_id"      type="col"/&gt;
+&lt;/pivot&gt;
+Мера по умолчанию — Count. Фильтр «Текущая неделя» уже есть в search-view.
+Пустые timing_id попадут в колонку «Не задано» — их 15 по школе, стоит дозаполнить.</pre>
+      </details>
+    </div>
+  </div>
+
+  <div class="panel" id="p-b">
+    <div class="card">
+      <span class="badge b-std">СТАНДАРТНЫЙ PIVOT</span><b>Б. Нагрузка: сколько уроков в каждый день</b>
+      <p class="desc">Самый компактный «общий обзорный взгляд»: строки учитель → предмет, колонки — дни, ячейка — число уроков, справа итог за неделю. Классы и номера уроков не видны сразу, но открываются кликом по ячейке.</p>
+      <div class="pc">
+        <div class="pros"><h4>Плюсы</h4><ul><li>ноль разработки</li><li>вся школа на одном экране без горизонтального скролла</li><li>сразу видна перегрузка/окна по дням</li></ul></div>
+        <div class="cons"><h4>Минусы</h4><ul><li>нет классов и номеров уроков в самой таблице</li></ul></div>
+      </div>
+      <div class="twrap" id="t-b"></div>
+      <details><summary>Как получить в Odoo</summary>
+<pre>&lt;pivot string="Нагрузка по дням"&gt;
+    &lt;field name="faculty_surname" type="row"/&gt;
+    &lt;field name="subject_id"     type="row"/&gt;
+    &lt;field name="days_id"        type="col"/&gt;
+&lt;/pivot&gt;</pre>
+      </details>
+    </div>
+  </div>
+
+  <div class="panel" id="p-c">
+    <div class="card">
+      <span class="badge b-field">МИНИМАЛЬНАЯ ДОРАБОТКА</span><b>В. Транспонированное фото: класс в колонках, номер урока в ячейке</b>
+      <p class="desc">Если хочется чисел в ячейках, как на фото, — поменяйте оси местами: колонки день → класс, ячейка — номер урока (вычисляемое integer-поле <code>lesson_number</code>, агрегация max). Строки компактные, как на фото.</p>
+      <div class="pc">
+        <div class="pros"><h4>Плюсы</h4><ul><li>строки как на фото (учитель → предмет)</li><li>число в ячейке = номер урока, информация фото сохранена</li><li>стандартный pivot + одно поле</li></ul></div>
+        <div class="cons"><h4>Минусы</h4><ul><li>⚠ парные уроки (Алгебра 8А, Пн 1 и 2) схлопываются в «2» — один урок теряется</li><li>колонки шире: день × все классы дня</li></ul></div>
+      </div>
+      <div class="twrap" id="t-c"></div>
+      <p class="note">⚠ — ячейки, где measure max прячет второй урок за день. В выборке это Ермакова (Алгебра 8А Пн, Математика 5А Вт/Ср). Неизбежное ограничение числовой ячейки.</p>
+      <details><summary>Как получить в Odoo</summary>
+<pre># op.session: вычисляемое поле
+lesson_number = fields.Integer(compute="_compute_lesson_number", store=True,
+                               group_operator="max")
+# из timing_id (или из времени старта по сетке звонков)
+
+&lt;pivot&gt;
+    &lt;field name="faculty_surname" type="row"/&gt;
+    &lt;field name="subject_id"     type="row"/&gt;
+    &lt;field name="days_id"        type="col"/&gt;
+    &lt;field name="batch_id"       type="col"/&gt;
+    &lt;field name="lesson_number"  type="measure"/&gt;
+&lt;/pivot&gt;</pre>
+      </details>
+    </div>
+  </div>
+
+  <div class="panel" id="p-d">
+    <div class="card">
+      <span class="badge b-std">СТАНДАРТНЫЙ СПИСОК</span><b>Г. Список с группировкой учитель → предмет</b>
+      <p class="desc">Не матрица, но структурированный обзор: группы учителей и предметов, внутри строки отсортированы по дню и уроку. Колонки: класс, день, урок. Совмещённые уроки — соседние строки.</p>
+      <div class="pc">
+        <div class="pros"><h4>Плюсы</h4><ul><li>ноль разработки (group by в списке)</li><li>удобно искать и фильтровать, экспорт в Excel из списка</li></ul></div>
+        <div class="cons"><h4>Минусы</h4><ul><li>нет «взгляда сверху»: неделя не видна одним экраном</li></ul></div>
+      </div>
+      <div class="twrap" id="t-d"></div>
+      <details><summary>Как получить в Odoo</summary>
+<pre>Список op.session: группировка faculty_surname → subject_id,
+сортировка days_id, timing_id; колонки batch_id, days_id, timing_id.
+Фильтр «Текущая неделя» уже есть.</pre>
+      </details>
+    </div>
+  </div>
+
+  <div class="panel" id="p-e">
+    <div class="card">
+      <span class="badge b-dev">ДОРАБОТКА</span><b>Е. Матрица 1:1 как на фото</b>
+      <p class="desc">Исходный запрос завуча: классы в ячейках, совмещённые через запятую. Стандартными средствами недостижимо (ячейка pivot/list не текстовая), но фундамент есть: wizard <code>time.table.report</code> + QWeb-отчёт учителя. Режим «все учителя» + транспонирование — и получается фото. Либо OWL-сетка с экспортом в XLSX.</p>
+      <div class="pc">
+        <div class="pros"><h4>Плюсы</h4><ul><li>точно формат завуча, печать/PDF или живой Excel</li><li>compact: 11 строк на 4 учителей</li></ul></div>
+        <div class="cons"><h4>Минусы</h4><ul><li>разработка и поддержка своего отчёта/вида</li></ul></div>
+      </div>
+      <div class="twrap" id="t-e"></div>
+      <p class="note">Бирюзовые ячейки — совмещённые уроки (две записи op.session на одном звонке). Ширина дня — по данным.</p>
+    </div>
+  </div>
+
+  <h2>Общие нюансы для любого варианта</h2>
+  <div class="card note" style="font-size:13px">
+    <ul style="margin:6px 0; padding-left:18px">
+      <li><b>Переменная ширина дней</b> (Пн 8, Вт 9, Ср 7 на фото) — в pivot получается автоматически из данных; в отчёте/сетке считается max урока дня либо фиксируется нормами школы.</li>
+      <li><b>15 уроков без timing_id</b> — слот выводится из времени старта (логика уже в <code>op.time.mixin</code>).</li>
+      <li><b>Короткие метки классов</b>: в БД «10 А 2026/2027» — для ячеек/колонок нужна «10А».</li>
+      <li><b>Права</b>: чтение всего расписания есть у учителей и менеджеров — завуч увидит всех.</li>
+      <li>Выборка — 4 учителя; на всей школе таблица А/Е будет длиннее, но сворачивание групп в pivot это компенсирует.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const DATA = [
+["Блинова","Английский язык","7 А",1,4],["Блинова","Английский язык","7 А",3,4],
+["Блинова","Английский язык","11 А",3,5],["Блинова","Английский язык","11 А",3,6],
+["Блинова","Английский язык","11 А",5,3],["Блинова","Английский язык","7 А",5,4],
+["Блинова","Английский язык А","6 А",1,5],["Блинова","Английский язык А","6 А",3,1],
+["Блинова","Английский язык А","6 А",5,5],
+["Блинова","Английский язык  (элективный)","6 А",2,6],["Блинова","Английский язык  (элективный)","7 А",4,5],
+["Ермакова","Алгебра","8 А",1,1],["Ермакова","Алгебра","8 А",1,2],
+["Ермакова","Алгебра","11 А",1,3],["Ермакова","Алгебра","11 А",1,4],
+["Ермакова","Алгебра","10 А",1,5],["Ермакова","Алгебра","10 А",1,6],
+["Ермакова","Алгебра","10 А",3,5],["Ермакова","Алгебра","8 А",4,2],["Ермакова","Алгебра","11 А",4,4],
+["Ермакова","Вероятность и статистика","8 А",4,3],["Ермакова","Вероятность и статистика","11 А",4,5],
+["Ермакова","Геометрия","8 А",2,3],["Ермакова","Геометрия","8 А",2,4],
+["Ермакова","Геометрия","10 А",2,5],["Ермакова","Геометрия","10 А",2,6],
+["Ермакова","Геометрия","11 А",3,3],["Ермакова","Геометрия","11 А",3,4],
+["Ермакова","Математика","5 А",2,1],["Ермакова","Математика","5 А",2,2],
+["Ермакова","Математика","5 А",3,1],["Ермакова","Математика","5 А",3,2],["Ермакова","Математика","5 А",4,1],
+["Макарова","Литература","5 А",1,4],["Макарова","Литература","6 А",1,6],
+["Макарова","Литература","10 А",2,1],["Макарова","Литература","11 А",2,2],
+["Макарова","Литература","6 А",2,3],["Макарова","Литература","5 А",2,4],["Макарова","Литература","7 А",2,5],
+["Макарова","Литература","10 А",3,1],["Макарова","Литература","7 А",3,2],
+["Макарова","Литература","9 А",3,4],["Макарова","Литература","8 А",3,5],
+["Макарова","Литература","11 А",4,1],["Макарова","Литература","6 А",4,2],
+["Макарова","Литература","9 А",4,3],["Макарова","Литература","10 А",4,4],["Макарова","Литература","8 А",4,5],
+["Макарова","Литература","7 А",5,1],["Макарова","Литература","5 А",5,2],["Макарова","Литература","8 А",5,5],
+["Рудик","Физическая культура","9 А",1,1],["Рудик","Физическая культура","10 А",1,2],["Рудик","Физическая культура","7 А",1,5],
+["Рудик","Физическая культура","7 А",3,1],["Рудик","Физическая культура","11 А",3,2],["Рудик","Физическая культура","10 А",3,2],
+["Рудик","Физическая культура","9 А",3,3],["Рудик","Физическая культура","8 А",3,3],["Рудик","Физическая культура","5 А",3,5],
+["Рудик","Физическая культура","5 А",4,2],["Рудик","Физическая культура","11 А",4,3],["Рудик","Физическая культура","10 А",4,3],
+["Рудик","Физическая культура","6 А",4,5],
+["Рудик","Физическая культура","8 А",5,1],["Рудик","Физическая культура","6 А",5,2],
+["Рудик","Физическая культура","6 А",5,3],["Рудик","Физическая культура","5 А",5,4]
+];
+const DAYS = {1:"Понедельник",2:"Вторник",3:"Среда",4:"Четверг",5:"Пятница"};
+const SHORT = {"Английский язык":"Англ. яз.","Английский язык А":"Англ. яз. А",
+  "Английский язык  (элективный)":"Англ. (эл.)","Вероятность и статистика":"Вероятн. и ст.",
+  "Физическая культура":"Физ-ра"};
+const sn = s => SHORT[s] || s;
+const cn = c => c.replace(" ","");
+const teachers = [...new Set(DATA.map(r=>r[0]))];
+const maxDay = {};
+DATA.forEach(r=>{ maxDay[r[3]] = Math.max(maxDay[r[3]]||0, r[4]); });
+const dayList = Object.keys(maxDay).map(Number).sort((a,b)=>a-b);
+const clsNum = c => parseInt(c);
+
+function colsDayLesson(hdrCols){
+  let h1 = `<tr><th class="hdr" colspan="${hdrCols}">Учитель / Предмет${hdrCols>2?" / Класс":""}</th>`;
+  let h2 = `<tr><th class="hdr" colspan="${hdrCols}"></th>`;
+  dayList.forEach(d=>{
+    h1 += `<th class="day" colspan="${maxDay[d]}">${DAYS[d]}</th>`;
+    for(let l=1;l<=maxDay[d];l++) h2 += `<th>${l}</th>`;
+  });
+  return h1+"</tr>"+h2+"</tr>";
+}
+function cellDL(rows,d,l,mode){
+  const hit = rows.filter(r=>r[3]===d&&r[4]===l);
+  if(!hit.length) return `<td class="num"></td>`;
+  if(mode==="count") return `<td class="num one">${hit.length}</td>`;
+  const labs = [...new Set(hit.map(r=>cn(r[2])))].sort((a,b)=>clsNum(a)-clsNum(b));
+  return `<td class="cls${labs.length>1?" comb":""}">${labs.join(",")}</td>`;
+}
+function groupByTeacherSubject(){
+  const out=[];
+  teachers.forEach(t=>{
+    const tr = DATA.filter(r=>r[0]===t);
+    const subs = [...new Set(tr.map(r=>r[1]))];
+    out.push({t, subs: subs.map(s=>({s, rows: tr.filter(r=>r[1]===s)}))});
+  });
+  return out;
+}
+const GS = groupByTeacherSubject();
+
+function renderA(){
+  let html = `<table>${colsDayLesson(3)}<tbody>`;
+  GS.forEach(g=>{
+    const tRows = DATA.filter(r=>r[0]===g.t);
+    html += `<tr class="grp-t" data-t="${g.t}"><td colspan="3"><span class="tri">▾</span>${g.t}</td>`;
+    dayList.forEach(d=>{for(let l=1;l<=maxDay[d];l++){
+      const n=tRows.filter(r=>r[3]===d&&r[4]===l).length;
+      html += `<td class="num${n?" one":""}">${n||""}</td>`;}});
+    html += `</tr>`;
+    g.subs.forEach(sg=>{
+      html += `<tr class="grp-s" data-t="${g.t}" data-s="${sg.s}"><td></td><td colspan="2"><span class="tri">▾</span>${sn(sg.s)}</td>`;
+      dayList.forEach(d=>{for(let l=1;l<=maxDay[d];l++){
+        const n=sg.rows.filter(r=>r[3]===d&&r[4]===l).length;
+        html += `<td class="num${n?" one":""}">${n||""}</td>`;}});
+      html += `</tr>`;
+      const classes=[...new Set(sg.rows.map(r=>r[2]))].sort((a,b)=>clsNum(a)-clsNum(b));
+      classes.forEach(c=>{
+        const rows = sg.rows.filter(r=>r[2]===c);
+        html += `<tr data-t="${g.t}" data-s="${sg.s}"><td></td><td></td><td class="hdr">${cn(c)}</td>`;
+        dayList.forEach(d=>{for(let l=1;l<=maxDay[d];l++) html += cellDL(rows,d,l,"count");});
+        html += `</tr>`;
+      });
+    });
+  });
+  return html+"</tbody></table>";
+}
+function renderB(){
+  let html = `<table><tr><th class="hdr" colspan="2">Учитель / Предмет</th>`;
+  dayList.forEach(d=>html+=`<th class="day">${DAYS[d]}</th>`);
+  html += `<th class="day">Неделя</th></tr><tbody>`;
+  GS.forEach(g=>{
+    const tRows = DATA.filter(r=>r[0]===g.t);
+    html += `<tr class="grp-t" data-t="${g.t}"><td colspan="2"><span class="tri">▾</span>${g.t}</td>`;
+    dayList.forEach(d=>{const n=tRows.filter(r=>r[3]===d).length;html+=`<td class="num${n?" one":""}">${n||""}</td>`;});
+    html += `<td class="num one">${tRows.length}</td></tr>`;
+    g.subs.forEach(sg=>{
+      html += `<tr data-t="${g.t}"><td></td><td class="hdr">${sn(sg.s)}</td>`;
+      dayList.forEach(d=>{const n=sg.rows.filter(r=>r[3]===d).length;html+=`<td class="num${n?" one":""}">${n||""}</td>`;});
+      html += `<td class="num">${sg.rows.length}</td></tr>`;
+    });
+  });
+  return html+"</tbody></table>";
+}
+function renderC(){
+  const dayClasses = {};
+  dayList.forEach(d=>{ dayClasses[d]=[...new Set(DATA.filter(r=>r[3]===d).map(r=>r[2]))].sort((a,b)=>clsNum(a)-clsNum(b)); });
+  let h1=`<tr><th class="hdr" colspan="2">Учитель / Предмет</th>`, h2=`<tr><th class="hdr" colspan="2"></th>`;
+  dayList.forEach(d=>{ h1+=`<th class="day" colspan="${dayClasses[d].length}">${DAYS[d]}</th>`;
+    dayClasses[d].forEach(c=>h2+=`<th>${cn(c)}</th>`); });
+  let html = "<table>"+h1+"</tr>"+h2+"</tr><tbody>";
+  GS.forEach(g=>{
+    html += `<tr class="grp-t" data-t="${g.t}"><td colspan="2"><span class="tri">▾</span>${g.t}</td>`;
+    dayList.forEach(d=>dayClasses[d].forEach(()=>html+=`<td class="num"></td>`));
+    html += `</tr>`;
+    g.subs.forEach(sg=>{
+      html += `<tr data-t="${g.t}"><td></td><td class="hdr">${sn(sg.s)}</td>`;
+      dayList.forEach(d=>dayClasses[d].forEach(c=>{
+        const ls = sg.rows.filter(r=>r[3]===d&&r[2]===c).map(r=>r[4]);
+        if(!ls.length){ html+=`<td class="num"></td>`; return; }
+        const mx = Math.max(...ls);
+        html += ls.length>1
+          ? `<td class="warn" title="Уроки ${ls.join(", ")} — measure max покажет только ${mx}">⚠${mx}</td>`
+          : `<td class="num one">${mx}</td>`;
+      }));
+      html += `</tr>`;
+    });
+  });
+  return html+"</tbody></table>";
+}
+function renderD(){
+  let html = `<table><tr><th class="hdr">Учитель</th><th class="hdr">Предмет</th><th class="hdr">Класс</th><th class="hdr">День</th><th class="hdr">Урок</th></tr><tbody>`;
+  GS.forEach(g=>{
+    html += `<tr class="grp-t"><td colspan="5">${g.t}</td></tr>`;
+    g.subs.forEach(sg=>{
+      html += `<tr class="grp-s"><td></td><td colspan="4">${sn(sg.s)}</td></tr>`;
+      [...sg.rows].sort((a,b)=>a[3]-b[3]||a[4]-b[4]).forEach(r=>{
+        html += `<tr><td></td><td></td><td class="hdr">${cn(r[2])}</td><td>${DAYS[r[3]]}</td><td>${r[4]} урок</td></tr>`;
+      });
+    });
+  });
+  return html+"</tbody></table>";
+}
+function renderE(){
+  let html = `<table>${colsDayLesson(2)}<tbody>`;
+  GS.forEach(g=>{
+    const tRows = DATA.filter(r=>r[0]===g.t);
+    html += `<tr class="grp-t" data-t="${g.t}"><td colspan="2"><span class="tri">▾</span>${g.t}</td>`;
+    dayList.forEach(d=>{for(let l=1;l<=maxDay[d];l++) html+=cellDL(tRows,d,l,"classes");});
+    html += `</tr>`;
+    g.subs.forEach(sg=>{
+      html += `<tr data-t="${g.t}"><td></td><td class="hdr">${sn(sg.s)}</td>`;
+      dayList.forEach(d=>{for(let l=1;l<=maxDay[d];l++) html+=cellDL(sg.rows,d,l,"classes");});
+      html += `</tr>`;
+    });
+  });
+  return html+"</tbody></table>";
+}
+document.getElementById("t-a").innerHTML = renderA();
+document.getElementById("t-b").innerHTML = renderB();
+document.getElementById("t-c").innerHTML = renderC();
+document.getElementById("t-d").innerHTML = renderD();
+document.getElementById("t-e").innerHTML = renderE();
+
+document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("on",p.id==="p-"+b.dataset.p));
+}));
+document.addEventListener("click",e=>{
+  const tr = e.target.closest("tr.grp-t, tr.grp-s");
+  if(!tr) return;
+  const tri = tr.querySelector(".tri");
+  const folded = tri.textContent==="▸";
+  tri.textContent = folded?"▾":"▸";
+  if(tr.classList.contains("grp-t")){
+    document.querySelectorAll(`tr[data-t="${tr.dataset.t}"]:not(.grp-t)`).forEach(r=>r.classList.toggle("hidden",!folded));
+  }else{
+    document.querySelectorAll(`tr[data-t="${tr.dataset.t}"][data-s="${tr.dataset.s}"]:not(.grp-s)`).forEach(r=>r.classList.toggle("hidden",!folded));
+  }
+});
+</script>
