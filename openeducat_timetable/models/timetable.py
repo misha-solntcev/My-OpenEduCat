@@ -66,6 +66,12 @@ class OpSession(models.Model):
     course_id = fields.Many2one('op.course', 'Course', required=True, index=True)
     classroom_id = fields.Many2one('op.classroom', 'Classroom', index=True, tracking=True)
     timing_id = fields.Many2one('op.timing', string='Lesson Slot')
+    lesson_number = fields.Integer(
+        string='Номер урока',
+        compute='_compute_lesson_number', store=True, index=True,
+        group_expand='_read_group_lesson_number',
+        help='Порядковый номер урока в сетке звонков (1..N). '
+             'Если слот не задан, определяется по времени начала.')
     academic_year_id = fields.Many2one(
         'op.academic.year', string='Учебный год',
         compute='_compute_academic_year', store=True, index=True)
@@ -210,6 +216,31 @@ class OpSession(models.Model):
                     ('user_id', '!=', False)])
                 u_ids.update(students.mapped('user_id').ids)
             session.user_ids = [(6, 0, list(u_ids))]
+
+    @api.depends('timing_id', 'start_datetime')
+    def _compute_lesson_number(self):
+        # Номер = позиция слота в сетке по времени, а не sequence:
+        # у «8 урок» и «9 урок» sequence одинаковый (10).
+        timings = self.env['op.timing'].sudo().search(
+            [], order='lesson_hour, lesson_minute')
+        number_by_id = {t.id: i + 1 for i, t in enumerate(timings)}
+        slots = [(t.lesson_hour * 60 + t.lesson_minute, i + 1)
+                 for i, t in enumerate(timings)]
+        for rec in self:
+            if rec.timing_id:
+                rec.lesson_number = number_by_id.get(rec.timing_id.id)
+            elif rec.start_datetime and slots:
+                local = rec._convert_to_local(rec.start_datetime)
+                mins = local.hour * 60 + local.minute
+                rec.lesson_number = min(
+                    slots, key=lambda s: abs(mins - s[0]))[1]
+            else:
+                rec.lesson_number = False
+
+    @api.model
+    def _read_group_lesson_number(self, values, domain):
+        return list(range(
+            1, self.env['op.timing'].sudo().search_count([]) + 1))
 
     @api.model
     def _read_group_days(self, days, domain):

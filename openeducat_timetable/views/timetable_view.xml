@@ -13,6 +13,7 @@
                 decoration-danger="state == 'cancel' or (has_conflict and not conflict_override)">
                 <field name="faculty_id" widget="many2one_avatar_user" optional="show" />
                 <field name="subject_id" optional="show" />
+                <field name="lesson_number" optional="show" />
                 <field name="start_datetime" optional="show"
                     options="{'related_start_date': 'start_datetime', 
                     'show_seconds': False}" />
@@ -150,7 +151,8 @@
                                 options="{'no_create': True}" />
                         </group>
                         <group>
-                            <field name="timing_id" options="{'no_create': True}"/>                            
+                            <field name="timing_id" options="{'no_create': True}"/>
+                            <field name="lesson_number" />                            
                             <label for="start_datetime" string="Время" />
                             <div class="o_row">
                                 <field name="start_datetime" widget="daterange"
@@ -277,12 +279,16 @@
         <field name="arch" type="xml">
             <!-- sample="1" заполнит таблицу демо-данными, если уроков еще нет -->
             <pivot string="Анализ расписания" sample="1">
-                <!-- Строки: Учитель, а под ним Предмет -->
+                <!-- Строки: Учитель → Предмет → Класс; колонки: День → Номер урока.
+                     Статус и дата доступны в меню группировки, но не по умолчанию:
+                     статусы в колонках путали обзорную матрицу. -->
                 <field name="faculty_surname" type="row"/>
-                <field name="subject_id" type="row"/>                
-                <!-- Колонки: Статус урока (проведен/отменен) и Дата (по месяцам/неделям) -->
-                <field name="state" type="col"/>
-                <field name="timetable_date" interval="month" type="col"/>                
+                <field name="subject_id" type="row"/>
+                <field name="batch_id" type="row"/>
+                <field name="days_id" type="col"/>
+                <field name="lesson_number" type="col"/>
+                <field name="state"/>
+                <field name="timetable_date"/>
             </pivot>
         </field>
     </record>
@@ -309,6 +315,7 @@
                 <field name="faculty_id" string="Учитель" />
                 <field name="subject_id" string="Предмет" />
                 <field name="batch_id" string="Класс" />
+                <field name="lesson_number" string="Номер урока" />
                 <field name="timetable_date" string="Дата урока" />
 
                 <separator />
@@ -368,6 +375,8 @@
                 <group expand="0" string="Группировать по...">
                     <filter string="📅 По дням недели" name="group_day"
                         context="{'group_by': 'days_id'}" />
+                    <filter string="🔢 По номеру урока" name="group_lesson_number"
+                        context="{'group_by': 'lesson_number'}" />
                     <filter string="👨‍🏫 По учителю" name="group_surname"
                         context="{'group_by': 'faculty_id'}" />
                     <filter string="📚 По предмету" name="group_subject"
