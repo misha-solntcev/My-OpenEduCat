@@ -83,4 +83,46 @@
         <field name="perm_create" eval="False"/>
         <field name="perm_unlink" eval="False"/>
     </record>
+
+    <!-- Завуч: правит карточки успеваемости ЛЮБЫХ предметов и журналы чужих
+         уроков (итоговая четвертная и оценки за урок ставятся именно там).
+         Домен [(1,'=',1)] OR-ится с учительским [faculty_id.user_id = user.id]
+         — завучу это расширяет, учителю ничего не меняет.
+         perm_read=False: чтение не сужается (правило учителя тоже только
+         на write). create/unlink закрыты — карточки создаёт система. -->
+    <record model="ir.rule" id="deputy_subject_grades_write_rule">
+        <field name="name">Завуч: правит оценки всех предметов</field>
+        <field name="model_id" ref="model_op_subject_grades"/>
+        <field name="groups"
+               eval="[(4, ref('openeducat_core.group_op_deputy_admin'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="perm_read" eval="False"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <record model="ir.rule" id="deputy_attendance_sheet_write_rule">
+        <field name="name">Завуч: правит журналы всех уроков</field>
+        <field name="model_id" ref="model_op_attendance_sheet"/>
+        <field name="groups"
+               eval="[(4, ref('openeducat_core.group_op_deputy_admin'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="perm_read" eval="False"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <record model="ir.rule" id="deputy_attendance_line_write_rule">
+        <field name="name">Завуч: правит строки журналов всех уроков</field>
+        <field name="model_id" ref="model_op_attendance_line"/>
+        <field name="groups"
+               eval="[(4, ref('openeducat_core.group_op_deputy_admin'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="perm_read" eval="False"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
 </odoo>

@@ -96,8 +96,14 @@
         <field name="groups_id"
                eval="[(6, 0, [ref('openeducat_assignment.group_op_assignment_user'), ref('openeducat_assignment.group_op_assignment_manager'), ref('openeducat_assignment.group_teacher_assignment'), ref('openeducat_assignment.group_student_assignment')])]"/>
     </record>
+    <!-- «Сдачи» (список работ): ученику — своя работа, учителю — работы
+         всей школы (правило «Учитель: читает все работы»). До 02.12.2026
+         учитель видел пункт только потому, что состоял в группе «Ученик»
+         (207) — остаток старого мастера каналов. Роли почищены, группа
+         добавлена явно. -->
     <record id="openeducat_assignment.menu_op_assignment_sub_line_sub" model="ir.ui.menu">
-        <field name="groups_id" eval="[(6, 0, [ref('openeducat_assignment.group_student_assignment')])]"/>
+        <field name="groups_id"
+               eval="[(6, 0, [ref('openeducat_assignment.group_student_assignment'), ref('openeducat_assignment.group_teacher_assignment')])]"/>
     </record>
 
     <!-- ===== Библиотека: скрыто от учеников (каталог бесполезен без прав открытия).

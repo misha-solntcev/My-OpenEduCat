@@ -168,4 +168,104 @@
             <field name="domain_force">['|', ('student_id.user_id', '=', user.id),
                 ('student_id.user_id', 'in', user.child_ids.ids)]</field>
         </record>
+
+    <!--
+      ==================== ПРАВИЛА УЧИТЕЛЯ (2026-12-02) ====================
+
+      Зачем: 17 из 23 преподавателей (включая завуча) состоят и в
+      group_student_assignment (207) — так устроены роли в базе. Правила
+      ученика выше висят именно на этой группе, а у группы учителя (206)
+      своих правил не было. Групповые правила OR-ятся, но ORить было не с
+      чем: единственное правило для такого пользователя — «только своя
+      работа», поэтому учитель не мог прочитать НИ ОДНОЙ сдачи
+      (test4: поиск op.assignment.sub.line под uid 296 даёт 0, чтение
+      строки — AccessError «Заявление (op.assignment.sub.line)»).
+      Ошибка всплывала и в карточке Успеваемости: ДЗ-колонки считают
+      hw_grade_* из строки сдачи, а та недоступна на чтение.
+
+      Домены повторяют согласованное правило (коммит 50c901a):
+      учитель ВИДИТ всю школу, ПРАВИТ только свои задания. Запись
+      ограничена faculty_id задания — тем же предикатом, что у
+      user_assignment_rule (группа 45), но на группе 206, в которой
+      учителя реально состоят. Правила back_office (41) остаются шире:
+      завуч с этой ролью правит всё.
+
+      Снимать 207 у преподавателей не стали: на этой группе завязаны
+      groups= во вьюхах ДЗ (ветка «Моя работа»), а состав групп — данные,
+      которые школа ведёт сама.
+    -->
+    <record id="teacher_assignment_read_rule_rost" model="ir.rule">
+        <field name="name">Учитель: читает все задания</field>
+        <field name="model_id" ref="model_op_assignment"/>
+        <field name="groups"
+               eval="[(4, ref('openeducat_assignment.group_teacher_assignment'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <record id="teacher_assignment_write_rule_rost" model="ir.rule">
+        <field name="name">Учитель: правит только свои задания</field>
+        <field name="model_id" ref="model_op_assignment"/>
+        <field name="groups"
+               eval="[(4, ref('openeducat_assignment.group_teacher_assignment'))]"/>
+        <field name="domain_force">[('faculty_id.user_id', '=', user.id)]</field>
+        <field name="perm_read" eval="False"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <record id="teacher_assignment_sub_line_read_rule_rost" model="ir.rule">
+        <field name="name">Учитель: читает все работы</field>
+        <field name="model_id" ref="model_op_assignment_sub_line"/>
+        <field name="groups"
+               eval="[(4, ref('openeducat_assignment.group_teacher_assignment'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <record id="teacher_assignment_sub_line_write_rule_rost" model="ir.rule">
+        <field name="name">Учитель: проверяет работы только своих заданий</field>
+        <field name="model_id" ref="model_op_assignment_sub_line"/>
+        <field name="groups"
+               eval="[(4, ref('openeducat_assignment.group_teacher_assignment'))]"/>
+        <field name="domain_force">[('assignment_id.faculty_id.user_id', '=', user.id)]</field>
+        <field name="perm_read" eval="False"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <!-- Завуч: проверяет работы и правит задания любых учителей (ДЗ-оценка
+         живёт в строке сдачи, задание — её родитель). Домен [(1,'=',1)]
+         OR-ится с учительским, поэтому завучу расширяет, учителю — нет. -->
+    <record id="deputy_assignment_write_rule" model="ir.rule">
+        <field name="name">Завуч: правит задания всех учителей</field>
+        <field name="model_id" ref="model_op_assignment"/>
+        <field name="groups"
+               eval="[(4, ref('openeducat_core.group_op_deputy_admin'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="perm_read" eval="False"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <record id="deputy_assignment_sub_line_write_rule" model="ir.rule">
+        <field name="name">Завуч: проверяет работы всех учителей</field>
+        <field name="model_id" ref="model_op_assignment_sub_line"/>
+        <field name="groups"
+               eval="[(4, ref('openeducat_core.group_op_deputy_admin'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="perm_read" eval="False"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
     </odoo>

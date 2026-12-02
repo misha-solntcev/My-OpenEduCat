@@ -49,6 +49,23 @@
                    eval="[(4, ref('base.group_system')),(4, ref('openeducat_core.group_op_faculty')),(4, ref('base.group_partner_manager'))]"/>
         </record>
 
+        <!-- Завуч: правит оценки и журналы ЛЮБЫХ предметов, но не настройки.
+             Отдельная роль, а не back_office_admin: тот имплисит
+             base.group_system (полный администратор) и
+             group_partner_manager — завучу это не нужно и опасно.
+             Учительские права имплисим, чтобы у завуча были те же меню
+             (расписание, журналы, задания); ACL/правила на «чужие»
+             оценки добавляют модули успеваемости и заданий.
+             Группа живёт здесь: на неё ссылаются ACL из openeducat_attendance
+             и openeducat_assignment, а этот модуль — их общая зависимость. -->
+        <record id="group_op_deputy_admin" model="res.groups">
+            <field name="name">Завуч</field>
+            <field name="category_id" ref="module_category_openeducat"/>
+            <field name="implied_ids"
+                   eval="[(4, ref('base.group_user')),(4, ref('openeducat_core.group_op_faculty'))]"/>
+            <field name="comment">Завуч: правка оценок и журналов всех предметов</field>
+        </record>
+
         <!-- Студенческая группа: internal user с доступом к своим данным -->
         <record id="group_op_students" model="res.groups">
             <field name="name">Student</field>
