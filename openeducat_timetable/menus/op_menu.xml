@@ -33,6 +33,12 @@
             sequence="40"
             groups="openeducat_timetable.group_op_timetable_user,openeducat_timetable.group_op_timetable_manager">
 
+            <menuitem id="menu_workload_report"
+                name="Нагрузка школы"
+                groups="openeducat_timetable.group_op_timetable_user,openeducat_timetable.group_op_timetable_manager"
+                sequence="20"
+                action="act_open_workload_report_view" />
+
             <menuitem id="menu_generate_time_table_report"
                 name="Generate Timetable Report"
                 groups="openeducat_timetable.group_op_timetable_manager"

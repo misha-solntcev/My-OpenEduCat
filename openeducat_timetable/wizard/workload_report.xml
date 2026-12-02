@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+
+    <record id="view_workload_report_form" model="ir.ui.view">
+        <field name="name">timetable.workload.report.form</field>
+        <field name="model">timetable.workload.report</field>
+        <field name="arch" type="xml">
+            <form string="Нагрузка школы">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="start_date"/>
+                        </group>
+                        <group>
+                            <field name="end_date"/>
+                        </group>
+                    </group>
+                    <p class="text-muted">
+                        Матрица «учитель → предмет × день → номер урока»,
+                        в ячейках — классы (совмещённые через запятую).
+                        Неделя выбирается диапазоном дат. Печать — из Excel:
+                        A4 альбомные листы по группам дней, ФИО и шапка
+                        повторяются на каждом листе.
+                    </p>
+                </sheet>
+                <footer>
+                    <button string="Скачать Excel" type="object"
+                            name="action_export_xlsx" class="oe_highlight"/>
+                    <button special="cancel" string="Закрыть"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record model="ir.actions.act_window" id="act_open_workload_report_view">
+        <field name="name">Нагрузка школы</field>
+        <field name="type">ir.actions.act_window</field>
+        <field name="res_model">timetable.workload.report</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+</odoo>

@@ -25,6 +25,7 @@
         'report/report_menu.xml',
         'wizard/generate_timetable_view.xml',
         'wizard/time_table_report.xml',
+        'wizard/workload_report.xml',
         'wizard/session_confirmation.xml',        
         'views/timetable_templates.xml',
         'menus/op_menu.xml',
