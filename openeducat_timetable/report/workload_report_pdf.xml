@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+
+    <record id="paperformat_workload_a4_landscape" model="report.paperformat">
+        <field name="name">Нагрузка школы A4 альбомно</field>
+        <field name="format">A4</field>
+        <field name="orientation">Landscape</field>
+        <field name="margin_top">10</field>
+        <field name="margin_bottom">10</field>
+        <field name="margin_left">7.6</field>
+        <field name="margin_right">7.6</field>
+        <field name="header_line" eval="False"/>
+        <field name="header_spacing">0</field>
+        <field name="dpi">96</field>
+    </record>
+
+    <record id="action_report_workload_pdf" model="ir.actions.report">
+        <field name="name">Нагрузка школы (PDF)</field>
+        <field name="model">timetable.workload.report</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">openeducat_timetable.report_workload_pdf</field>
+        <field name="report_file">openeducat_timetable.report_workload_pdf</field>
+        <field name="paperformat_id" ref="paperformat_workload_a4_landscape"/>
+        <field name="print_report_name">'Нагрузка_%s_%s' % (object.start_date, object.end_date)</field>
+    </record>
+
+    <!-- PDF не зависит от приложения печати: вёрстка фиксирована в мм.
+         Лист 1 — полоска ФИО/Предмет, лист 2 — все дни Пн–Пт; высоты строк
+         одинаковы на обоих листах, чтобы полоску можно было отрезать и
+         приклеить слева к сетке дней (как в XLSX). -->
+    <template id="report_workload_pdf">
+        <t t-call="web.html_container">
+            <t t-call="web.basic_layout">
+                <style>
+                    table.wl { border-collapse: collapse; table-layout: fixed; }
+                    .wl td, .wl th {
+                        border: 0.2mm solid #A6A6A6;
+                        font-family: "Times New Roman", Times, serif;
+                        font-size: 9.5pt; padding: 0.2mm;
+                    }
+                    .wl-label { text-align: left; vertical-align: middle; }
+                    .wl-teach { text-align: left; vertical-align: middle; font-weight: bold; }
+                    .wl-cell { text-align: center; vertical-align: middle; white-space: pre-line; }
+                    .wl-head { text-align: center; vertical-align: middle; font-weight: bold; background: #E9E5EA; }
+                    .wl-day { text-align: center; vertical-align: middle; font-weight: bold; background: #D9D2DC; }
+                    .wl-sh { background: #EFEFEF; }
+                    .wl-sep { border-top: 0.35mm solid #000 !important; }
+                </style>
+                <t t-foreach="docs" t-as="doc">
+                    <t t-set="matrix" t-value="doc._build_matrix()"/>
+
+                    <!-- Лист 1: только ФИО / Предмет -->
+                    <div style="page-break-after: always;">
+                        <table class="wl">
+                            <colgroup>
+                                <col style="width:40mm"/>
+                                <col style="width:60mm"/>
+                            </colgroup>
+                            <tr style="height:11mm">
+                                <th colspan="2" class="wl-head">ФИО / Предмет</th>
+                            </tr>
+                            <t t-foreach="matrix['teachers']" t-as="t">
+                                <t t-foreach="t['subjects']" t-as="subj">
+                                    <t t-set="tall" t-value="len(subj['name']) > 36 or len([v for v in subj['cells'].values() if '\n' in v]) > 0"/>
+                                    <tr t-att-style="'height:%smm' % (8.4 if tall else 4.5)">
+                                        <td t-if="subj_index == 0" t-att-rowspan="len(t['subjects'])"
+                                            class="wl-teach wl-sep" t-esc="t['name']"/>
+                                        <td t-att-class="'wl-label' + (' wl-sep' if subj_index == 0 else '')"
+                                            t-esc="subj['name']"/>
+                                    </tr>
+                                </t>
+                            </t>
+                        </table>
+                    </div>
+
+                    <!-- Лист 2: все дни Пн–Пт -->
+                    <div>
+                        <t t-set="colp" t-value="100.0 / sum(x['width'] for x in matrix['days'])"/>
+                        <table class="wl" style="width:100%">
+                            <colgroup>
+                                <t t-foreach="matrix['days']" t-as="d">
+                                    <t t-foreach="d['lessons']" t-as="n">
+                                        <col t-att-style="'width:' + str(colp) + '%'"/>
+                                    </t>
+                                </t>
+                            </colgroup>
+                            <tr style="height:5.5mm">
+                                <t t-foreach="matrix['days']" t-as="d">
+                                    <th t-att-colspan="d['width']" class="wl-day" t-esc="d['name']"/>
+                                </t>
+                            </tr>
+                            <tr style="height:5.5mm">
+                                <t t-foreach="matrix['days']" t-as="d">
+                                    <t t-foreach="d['lessons']" t-as="n">
+                                        <th t-att-class="'wl-head' + (' wl-sh' if d_index % 2 else '')" t-esc="n"/>
+                                    </t>
+                                </t>
+                            </tr>
+                            <t t-foreach="matrix['teachers']" t-as="t">
+                                <t t-foreach="t['subjects']" t-as="subj">
+                                    <t t-set="tall" t-value="len(subj['name']) > 36 or len([v for v in subj['cells'].values() if '\n' in v]) > 0"/>
+                                    <tr t-att-style="'height:%smm' % (8.4 if tall else 4.5)">
+                                        <t t-foreach="matrix['days']" t-as="d">
+                                            <t t-foreach="d['lessons']" t-as="n">
+                                                <td t-att-class="'wl-cell' + (' wl-sh' if d_index % 2 else '') + (' wl-sep' if subj_index == 0 else '')"
+                                                    t-esc="subj['cells'].get('%s:%s' % (d['id'], n), '')"/>
+                                            </t>
+                                        </t>
+                                    </tr>
+                                </t>
+                            </t>
+                        </table>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+
+</odoo>

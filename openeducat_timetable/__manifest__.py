@@ -23,6 +23,7 @@
         'report/report_timetable_student_generate.xml',
         'report/report_timetable_teacher_generate.xml',
         'report/report_menu.xml',
+        'report/workload_report_pdf.xml',
         'wizard/generate_timetable_view.xml',
         'wizard/time_table_report.xml',
         'wizard/workload_report.xml',

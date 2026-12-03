@@ -18,14 +18,17 @@
                     <p class="text-muted">
                         Матрица «учитель → предмет × день → номер урока»,
                         в ячейках — классы (совмещённые через запятую).
-                        Неделя выбирается диапазоном дат. Печать — из Excel:
-                        A4 альбомные листы по группам дней, ФИО и шапка
-                        повторяются на каждом листе.
+                        Неделя выбирается диапазоном дат. Excel — для правки
+                        и печати из LibreOffice; PDF — фиксированная вёрстка
+                        (2 листа: подписи + дни), одинаковая в любом приложении.
                     </p>
                 </sheet>
                 <footer>
                     <button string="Скачать Excel" type="object"
                             name="action_export_xlsx" class="oe_highlight"/>
+                    <button string="Скачать PDF" type="action"
+                            name="%(openeducat_timetable.action_report_workload_pdf)d"
+                            class="oe_highlight"/>
                     <button special="cancel" string="Закрыть"/>
                 </footer>
             </form>
