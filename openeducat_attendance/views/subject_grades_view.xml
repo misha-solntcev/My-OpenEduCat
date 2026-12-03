@@ -831,23 +831,44 @@
                 </group>
                 <searchpanel>
                     <!-- 1. По классу -->
-                    <field name="batch_id" 
-                        string="Класс" 
-                        select="one" 
-                        icon="fa-users" 
-                        enable_counters="1"/>
-                        
-                    <!-- Фильтр по ученикам (будет показывать список учеников выбранного класса) -->
-                    <field name="student_id" 
-                        string="Ученик" 
-                        select="one" 
-                        icon="fa-user" 
-                        enable_counters="1"/>
+                    <!-- Счётчиков у категорий нет намеренно: парсер панели
+                         (search_arch_parser.js visitSearchPanel) сам их
+                         отключает, если в панели есть фильтр с атрибутом
+                         domain, и пишет warning в консоль. -->
+                    <field name="batch_id"
+                        string="Класс"
+                        select="one"
+                        icon="fa-users"/>
 
-                    <!-- 2. По предмету -->
+                    <!-- 2. По ученику — ФИЛЬТР (select="multi"), а не
+                         категория: только у фильтра работает атрибут domain,
+                         и он сужает СПИСОК значений (Comodel.search_read по
+                         comodel_domain). У категории (select="one")
+                         category_domain идёт лишь в счётчики, поэтому список
+                         учеников оставался общешкольным.
+                         domain считает активное значение категории batch_id
+                         (search_model.js: evalContext[category.fieldName]).
+                         Класс не выбран (batch_id = False) => пустой список
+                         => секция «Ученик» скрыта до выбора класса:
+                         условный домен «[...] if batch_id else []» нельзя —
+                         Domain требует список на верхнем уровне
+                         (normalizeDomainAST -> InvalidDomainError).
+                         enable_counters="1" обязателен: выбор класса не меняет
+                         searchDomain, и клиент перезапрашивает только секции
+                         со счётчиками (toFetch в _reloadSections).
+                         limit: по умолчанию 200 значений на секцию. -->
+                    <field name="student_id"
+                        string="Ученик"
+                        select="multi"
+                        icon="fa-user"
+                        enable_counters="1"
+                        limit="500"
+                        domain="[('course_detail_ids.batch_id', '=', batch_id)]"/>
+
+                    <!-- 3. По предмету -->
                     <field name="subject_id"
                         string="Предмет"
-                        select="one" 
+                        select="one"
                         icon="fa-book"/>
                 </searchpanel>
             </search>
