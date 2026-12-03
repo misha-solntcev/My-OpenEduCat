@@ -116,19 +116,16 @@ class WorkloadReport(models.TransientModel):
         output = io.BytesIO()
         wb = xlsxwriter.Workbook(output, {'in_memory': True})
         ws = wb.add_worksheet('Нагрузка')
-        # Печать из Excel: A4 альбомно, без сжатия; широкая матрица режется
-        # вертикальными разрывами на листы по группам дней, ФИО/предмет
-        # и шапка повторяются на каждом листе.
+        # Печать из Excel: A4 альбомно; лист 1 — только ФИО/Предмет,
+        # лист 2 — все дни Пн–Пт. Шапка повторяется на каждом листе.
         ws.set_landscape()
         ws.set_paper(9)  # A4
         ws.repeat_rows(0, 1)
-        ws.repeat_columns(0, 1)
         ws.freeze_panes(2, 2)
         ws.set_margins(0.3, 0.3, 0.4, 0.4)
-        # 85%: шрифт 12 даёт ~10,2pt на печати; 38 строк по 15pt
-        # помещаются по высоте A4 альбомно.
-        ws.set_print_scale(85)
-        ws.set_default_row(15)
+        # 79%: шрифт 12 даёт ~9,5pt на печати.
+        ws.set_print_scale(79)
+        ws.set_default_row(16)
         ws.set_row(0, 20)
         ws.set_row(1, 20)
         def fmt(**kw):
@@ -136,40 +133,43 @@ class WorkloadReport(models.TransientModel):
             props.update(kw)
             return wb.add_format(props)
 
+        grid = '#A6A6A6'
         p_head = dict(bold=True, align='center', valign='vcenter',
-                      border=1, bg_color='#E9E5EA', text_wrap=True)
-        p_day = dict(bold=True, align='center', valign='vcenter',
-                     border=1, bg_color='#D9D2DC')
-        p_cell = dict(border=1, align='center', valign='vcenter',
+                      border=1, border_color=grid, bg_color='#E9E5EA',
                       text_wrap=True)
+        p_day = dict(bold=True, align='center', valign='vcenter',
+                     border=1, border_color=grid, bg_color='#D9D2DC')
+        p_cell = dict(border=1, border_color=grid, align='center',
+                      valign='vcenter', text_wrap=True)
         f_head = fmt(**p_head)
         f_day = fmt(**p_day)
-        f_label = fmt(border=1, valign='vcenter', text_wrap=True)
-        f_teach = fmt(bold=True, border=1, valign='vcenter', text_wrap=True)
+        f_label = fmt(border=1, border_color=grid, valign='vcenter',
+                      text_wrap=True)
+        f_teach = fmt(bold=True, border=1, border_color=grid,
+                      valign='vcenter', text_wrap=True)
         f_cell = fmt(**p_cell)
         # Чередование заливки по дням как в форме завуча: чётные дни серые.
+        # Блоки учителей разделяются тонкой (thin ~1pt) чёрной верхней
+        # границей на фоне светлой сетки.
         shade = '#EFEFEF'
         f_head_sh = fmt(**dict(p_head, bg_color=shade))
         f_cell_sh = fmt(**dict(p_cell, bg_color=shade))
-        ws.set_column(0, 0, 22)
-        ws.set_column(1, 1, 32)
-        ws.set_column(2, 2 + sum(d['width'] for d in matrix['days']), 4.5)
-        # Оценка ширины в пикселях (символ ~7px). Бюджет с запасом, чтобы
-        # Excel/LibreOffice не добавляли свои разрывы посреди недели:
-        # два дня на лист, пятница отдельно.
-        label_px = (22 * 7 + 5) + (32 * 7 + 5)
-        budget = 900
-        breaks = []
-        used = label_px
-        col = 2
-        for d in matrix['days']:
-            day_px = d['width'] * (4 * 7 + 5)
-            if used + day_px > budget and used > label_px:
-                breaks.append(col)
-                used = label_px
-            used += day_px
-            col += d['width']
-        ws.set_v_pagebreaks(breaks)
+        f_label_t = fmt(border=1, border_color=grid, top=1,
+                        top_color='#000000', valign='vcenter',
+                        text_wrap=True)
+        f_teach_t = fmt(bold=True, border=1, border_color=grid, top=1,
+                        top_color='#000000', valign='vcenter',
+                        text_wrap=True)
+        f_cell_t = fmt(**dict(p_cell, top=1, top_color='#000000'))
+        f_cell_sh_t = fmt(**dict(p_cell, bg_color=shade, top=1,
+                                 top_color='#000000'))
+        ws.set_column(0, 0, 18)
+        ws.set_column(1, 1, 31)
+        ws.set_column(2, 2 + sum(d['width'] for d in matrix['days']), 3.5)
+        # Разрыв после колонок ФИО/Предмет: лист 1 — полоска подписей строк,
+        # лист 2 — все дни Пн–Пт без подписей. Полоску можно отрезать и
+        # приклеить слева к листу с днями — получится полная таблица.
+        ws.set_v_pagebreaks([2])
         ws.merge_range(0, 0, 1, 1, 'ФИО / Предмет', f_head)
         col = 2
         for di, d in enumerate(matrix['days']):
@@ -181,7 +181,9 @@ class WorkloadReport(models.TransientModel):
         for t in matrix['teachers']:
             first = row
             for subj in t['subjects']:
-                ws.write(row, 1, subj['name'], f_label)
+                top = row == first
+                ws.write(row, 1, subj['name'],
+                         f_label_t if top else f_label)
                 col = 2
                 tall = len(subj['name']) > 36
                 for di, d in enumerate(matrix['days']):
@@ -189,16 +191,19 @@ class WorkloadReport(models.TransientModel):
                         val = subj['cells'].get('%s:%s' % (d['id'], n), '')
                         if '\n' in val:
                             tall = True
-                        ws.write(row, col, val,
-                                 f_cell_sh if di % 2 else f_cell)
+                        if top:
+                            f = f_cell_sh_t if di % 2 else f_cell_t
+                        else:
+                            f = f_cell_sh if di % 2 else f_cell
+                        ws.write(row, col, val, f)
                         col += 1
                 if tall:
                     ws.set_row(row, 30)
                 row += 1
             if row - 1 > first:
-                ws.merge_range(first, 0, row - 1, 0, t['name'], f_teach)
+                ws.merge_range(first, 0, row - 1, 0, t['name'], f_teach_t)
             else:
-                ws.write(first, 0, t['name'], f_teach)
+                ws.write(first, 0, t['name'], f_teach_t)
         wb.close()
         att = self.env['ir.attachment'].create({
             'name': 'Нагрузка_%s_%s.xlsx' % (
