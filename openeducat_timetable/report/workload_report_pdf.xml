@@ -54,6 +54,16 @@
                 </style>
                 <t t-foreach="docs" t-as="doc">
                     <t t-set="matrix" t-value="doc._build_matrix()"/>
+                    <!-- Адаптация под число строк: всё должно лечь на 2 листа
+                         A4 альбомно (190мм печатной высоты). f сжимает высоты,
+                         шрифт и паддинг, если строк больше, чем вмещает лист. -->
+                    <t t-set="rows" t-value="[s for t in matrix['teachers'] for s in t['subjects']]"/>
+                    <t t-set="n" t-value="len(rows)"/>
+                    <t t-set="k" t-value="len([s for s in rows if len(s['name']) > 36 or len([v for v in s['cells'].values() if '\n' in v]) > 0])"/>
+                    <t t-set="f" t-value="min(1.0, 190.0 / (11 + 4.5*n + 3.9*k))"/>
+                    <style>
+                        .wl td, .wl th { font-size: <t t-esc="9.5*f"/>pt; padding: <t t-esc="0.3*f"/>mm 1mm; }
+                    </style>
 
                     <!-- Лист 1: только ФИО / Предмет -->
                     <div style="page-break-after: always;">
@@ -62,13 +72,13 @@
                                 <col style="width:40mm"/>
                                 <col style="width:60mm"/>
                             </colgroup>
-                            <tr style="height:11mm">
+                            <tr t-att-style="'height:' + str(11*f) + 'mm'">
                                 <th colspan="2" class="wl-head">ФИО / Предмет</th>
                             </tr>
                             <t t-foreach="matrix['teachers']" t-as="t">
                                 <t t-foreach="t['subjects']" t-as="subj">
                                     <t t-set="tall" t-value="len(subj['name']) > 36 or len([v for v in subj['cells'].values() if '\n' in v]) > 0"/>
-                                    <tr t-att-style="'height:%smm' % (8.4 if tall else 4.5)">
+                                    <tr t-att-style="'height:' + str((8.4 if tall else 4.5)*f) + 'mm'">
                                         <td t-if="subj_index == 0" t-att-rowspan="len(t['subjects'])"
                                             class="wl-teach wl-sep" t-esc="t['name']"/>
                                         <td t-att-class="'wl-label' + (' wl-sep' if subj_index == 0 else '')"
@@ -90,12 +100,12 @@
                                     </t>
                                 </t>
                             </colgroup>
-                            <tr style="height:5.5mm">
+                            <tr t-att-style="'height:' + str(5.5*f) + 'mm'">
                                 <t t-foreach="matrix['days']" t-as="d">
                                     <th t-att-colspan="d['width']" class="wl-day" t-esc="d['name']"/>
                                 </t>
                             </tr>
-                            <tr style="height:5.5mm">
+                            <tr t-att-style="'height:' + str(5.5*f) + 'mm'">
                                 <t t-foreach="matrix['days']" t-as="d">
                                     <t t-foreach="d['lessons']" t-as="n">
                                         <th t-att-class="'wl-head' + (' wl-sh' if d_index % 2 else '')" t-esc="n"/>
@@ -105,7 +115,7 @@
                             <t t-foreach="matrix['teachers']" t-as="t">
                                 <t t-foreach="t['subjects']" t-as="subj">
                                     <t t-set="tall" t-value="len(subj['name']) > 36 or len([v for v in subj['cells'].values() if '\n' in v]) > 0"/>
-                                    <tr t-att-style="'height:%smm' % (8.4 if tall else 4.5)">
+                                    <tr t-att-style="'height:' + str((8.4 if tall else 4.5)*f) + 'mm'">
                                         <t t-foreach="matrix['days']" t-as="d">
                                             <t t-foreach="d['lessons']" t-as="n">
                                                 <td t-att-class="'wl-cell' + (' wl-sh' if d_index % 2 else '') + (' wl-sep' if subj_index == 0 else '')"
