@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>LIN-19 — вариант A: карточки как «Устав»</title>
+<style>
+  :root{
+    --blue1:#026dde; --blue2:#09417e; --line:#e5e7eb; --muted:#6b7385; --bg:#f7f8fb;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:#192335;padding:28px 18px 64px}
+  .wrap{max-width:1140px;margin:0 auto}
+  .note{background:#fff;border:1px dashed var(--blue1);border-radius:8px;padding:10px 14px;font-size:13px;color:var(--muted);margin-bottom:22px}
+  .note b{color:var(--blue2)}
+  section{background:#fff;border-radius:10px;box-shadow:0 8px 16px rgba(33,37,41,.08);padding:8px 28px 36px;margin-bottom:28px}
+  h2{font-size:22px;margin:18px 0 6px}
+  hr.sep{width:100%;margin:14px 0 22px;border:0;border-top:1px solid var(--line)}
+  /* --- горизонтальная карточка как в разделе «Документы» (Устав) --- */
+  .doc-card{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:15px 0;max-width:100%}
+  @media(min-width:992px){.doc-card{flex-direction:row}}
+  .doc-card figure{margin:0;flex-shrink:0;width:33.33333333%;background:#fff}
+  .doc-card figure img{width:100%;height:auto;display:block;cursor:pointer}
+  .doc-card .card-body{padding:16px 20px;flex:1}
+  .doc-card h5{margin:0 0 8px;font-size:16px;color:var(--blue2)}
+  .doc-card p{margin:0 0 6px;font-size:14px;color:#192335}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="note">Вариант A, стиль карточки «Устав» из раздела «Документы»: слева превью-обложка (клик — открывается просмотр PDF в браузере, там же кнопка скачивания), справа — описание документа. Названия файлов не выводятся.</div>
+
+  <section>
+    <h2>Образование</h2>
+    <hr class="sep">
+    <div class="doc-card">
+      <figure><a href="http://localhost:8069/web/content/26016?download=false" target="_blank"><img src="http://localhost:8069/web/image/26022" alt="Обложка ООП НОО"></a></figure>
+      <div class="card-body">
+        <h5>Основная образовательная программа начального общего образования</h5>
+        <p>ЧОУ «Санкт-Петербургская Гуманитарная Школа «РОСТ», срок реализации 4 года. Рассмотрено на педагогическом совете (протокол № 29 от 08.06.2026), утверждено генеральным директором (приказ № 31/У-26 от 08.06.2026).</p>
+      </div>
+    </div>
+    <div class="doc-card">
+      <figure><a href="http://localhost:8069/web/content/26017?download=false" target="_blank"><img src="http://localhost:8069/web/image/26023" alt="Обложка УП НОО"></a></figure>
+      <div class="card-body">
+        <h5>Учебный план начального общего образования</h5>
+        <p>на 2026–2027 учебный год. Рассмотрено на педагогическом совете (протокол № 29 от 08.06.2026), согласовано заместителем директора по УВР, утверждено генеральным директором (приказ № 31/У-26 от 08.06.2026).</p>
+      </div>
+    </div>
+    <div class="doc-card">
+      <figure><a href="http://localhost:8069/web/content/26018?download=false" target="_blank"><img src="http://localhost:8069/web/image/26024" alt="Обложка УП ООО"></a></figure>
+      <div class="card-body">
+        <h5>Учебный план основного общего образования</h5>
+        <p>на 2026–2027 учебный год. Рассмотрено на педагогическом совете (протокол № 29 от 08.06.2026), согласовано заместителем директора по УВР, утверждено генеральным директором (приказ № 31/У-26 от 08.06.2026).</p>
+      </div>
+    </div>
+    <div class="doc-card">
+      <figure><a href="http://localhost:8069/web/content/26019?download=false" target="_blank"><img src="http://localhost:8069/web/image/26025" alt="Обложка УП СОО"></a></figure>
+      <div class="card-body">
+        <h5>Учебный план среднего общего образования</h5>
+        <p>на 2026–2027 учебный год. Рассмотрено на педагогическом совете (протокол № 29 от 08.06.2026), согласовано заместителем директора по УВР, утверждено генеральным директором (приказ № 31/У-26 от 08.06.2026).</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Материально-техническое обеспечение</h2>
+    <hr class="sep">
+    <div class="doc-card">
+      <figure><a href="http://localhost:8069/web/content/26020?download=false" target="_blank"><img src="http://localhost:8069/web/image/26026" alt="Обложка договора"></a></figure>
+      <div class="card-body">
+        <h5>Единый договор об оказании услуг для юридических лиц № 278000238548</h5>
+        <p>ПАО «Ростелеком» (Оператор) и Абонент АНОО «СПБГШ «РОСТ» в лице Макаровой Надежды Николаевны, тел. +7 921 970-94-84, e-mail: rostschoolspb@yandex.ru.</p>
+      </div>
+    </div>
+    <div class="doc-card">
+      <figure><a href="http://localhost:8069/web/content/26021?download=false" target="_blank"><img src="http://localhost:8069/web/image/26027" alt="Обложка договора субаренды"></a></figure>
+      <div class="card-body">
+        <h5>Договор субаренды нежилого помещения № 1-06/2025</h5>
+        <p>г. Санкт-Петербург, «22» июня 2025 г. Скан-копия (8 страниц).</p>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>
