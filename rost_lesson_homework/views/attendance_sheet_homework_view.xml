@@ -76,6 +76,7 @@
                              Кнопка — тот же hw_publish, что в форме
                              задания (см. hw_publish_sheet в модели). -->
                         <div class="alert alert-warning d-flex align-items-center gap-3 mt-3 mb-0"
+                            role="alert"
                             invisible="not homework_assignment_id or homework_state != 'draft'">
                             <i class="fa fa-exclamation-triangle" title="ДЗ не выдано"/>
                             <span>ДЗ пока не выдано — ученики его не видят.</span>
