@@ -81,20 +81,6 @@
     scrollbar-width: thin;
   }
 
-  /* Зазор сверху на страницах с VKUI-шапкой (профиль, журнал урока):
-     шапка остаётся нормальной высоты, просто отодвигается от края
-     экрана, над ней виден фон. Контент панели VKUI ставит вплотную под
-     шапку (margin-top = высота шапки) — сдвигаем на те же 40px, чтобы
-     не наехал на отодвинутую шапку. Только VKUI-шапки: свои шапки
-     корневых табов и контент не двигаются. */
-  .desktop-device__screen .vkuiPanelHeader__host {
-    margin-top: 40px;
-  }
-  .desktop-device__screen .vkuiPanel__centered .vkuiInternalPanelHeader--static + *,
-  .desktop-device__screen .vkuiPanel__centered .vkuiInternalPanelHeader--sep + * {
-    margin-top: calc(var(--vkui_internal--panel_header_height) + 40px);
-  }
-
   /* Таббар: fixed в VKUI, но с transform на экране он якорится к экрану
      корпуса — прижат к его нижнему краю без поправок на отступы.
      Нижние углы повторяют скругление экрана (30px). */
