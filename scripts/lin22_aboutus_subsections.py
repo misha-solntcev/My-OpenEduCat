@@ -6,8 +6,10 @@ page 26) и правится как arch. Скрипт добавляет в р�
 четыре подраздела — Начальное общее образование, Основное общее
 образование, Среднее общее образование, Программы внеурочной
 деятельности — и складывает в каждый аккордеон документы из папок
-НОО/ООО/СОО/РПВД. Существующий аккордеон с ООП/учебными планами
-(lin21EduAccordion) не трогается.
+НОО/ООО/СОО/РПВД. Дополнительно в существующий верхний аккордеон
+(lin21EduAccordion) сразу после ООП НОО добавляются образовательные
+программы ООО и СОО (группа top в docs.json). Остальные пункты верхнего
+аккордеона (учебные планы) не трогаются.
 
 Документы и обложки загружаются в ir.attachment (res_model='ir.ui.view',
 res_id=0, public=True) — как в scripts/lin19_aboutus_documents.py.
@@ -89,13 +91,10 @@ def ensure_attachment(name, path, mimetype):
         ('res_model', '=', 'ir.ui.view'),
         ('res_id', '=', 0),
     ], limit=1)
+    if att:
+        return att
     with open(path, 'rb') as fh:
         raw = fh.read()
-    if att:
-        if att.file_size != len(raw):
-            out('  exists  id=%s %s (%s B on disk, %s B in db)'
-                % (att.id, name, len(raw), att.file_size))
-        return att
     att = Attachment.create({
         'name': name,
         'raw': raw,
@@ -131,7 +130,15 @@ cr.commit()  # вложения фиксируем до правки arch
 def card_html(doc, pdf, cover):
     href = '/web/content/%s?download=false' % pdf.id
     img = '/web/image/%s-%s/%s' % (cover.id, cover.checksum[:8], quote(cover.name))
-    meta = '%s стр. · %s' % (doc['pages'], fmt_size(doc['size']))
+    if doc.get('desc'):
+        # карточки верхнего блока (ООП) — описание как у ООП НОО из LIN-19
+        body = '<p class="card-text">%s</p>' % esc(doc['desc'])
+    else:
+        meta = '%s стр. · %s' % (doc['pages'], fmt_size(doc['size']))
+        body = ('<p class="card-text">%s</p>'
+                '<p class="card-text"><a href="%s">Открыть PDF</a> '
+                '<span class="text-muted">· %s</span></p>'
+                % (esc(doc['official']), href, meta))
     return (
         '<div class="s_card card o_cc o_cc1 oe_snippet_body o_colored_level '
         'o_card_img_horizontal flex-lg-row" data-vxml="001" data-snippet="s_card" '
@@ -141,35 +148,35 @@ def card_html(doc, pdf, cover):
         'class="o_card_img rounded-start img img-fluid o_we_custom_image" '
         'loading="lazy"/></a></figure>'
         '<div class="card-body">'
-        '<h5 class="card-title d-none">%s</h5>'
-        '<p class="card-text">%s</p>'
-        '<p class="card-text"><a href="%s">Открыть PDF</a> '
-        '<span class="text-muted">· %s</span></p>'
+        '<h5 class="card-title d-none">%s</h5>%s'
         '</div></div>'
-        % (href, img, esc(doc['title']), esc(doc['official']), href, meta)
+        % (href, img, esc(doc['title']), body)
+    )
+
+
+def item_html(doc, pdf, cover, prefix, parent_id, extra_attr=''):
+    tab_id = '%sTab%s' % (prefix, pdf.id)
+    btn_id = '%sBtn%s' % (prefix, pdf.id)
+    return (
+        '<div data-name="Accordion Item" class="accordion-item '
+        'position-relative z-1"%s>'
+        '<button aria-controls="%s" data-bs-target="#%s" id="%s" '
+        'aria-expanded="false" data-bs-toggle="collapse" '
+        'class="accordion-header accordion-button gap-2 bg-transparent h6-fs '
+        'fw-bold text-decoration-none text-reset transition-none '
+        'justify-content-between collapsed" type="button">'
+        '<span class="flex-grow-1"><h5>%s</h5></span></button>'
+        '<div aria-labelledby="%s" id="%s" role="region" '
+        'data-bs-parent="#%s" class="accordion-collapse collapse">'
+        '<div class="accordion-body">%s</div></div></div>'
+        % (extra_attr, tab_id, tab_id, btn_id, esc(doc['title']), btn_id,
+           tab_id, parent_id, card_html(doc, pdf, cover))
     )
 
 
 def subsection_html(key, heading, prefix):
-    items = []
-    for doc, pdf, cover in by_group.get(key, []):
-        tab_id = '%sTab%s' % (prefix, pdf.id)
-        btn_id = '%sBtn%s' % (prefix, pdf.id)
-        items.append(
-            '<div data-name="Accordion Item" class="accordion-item '
-            'position-relative z-1">'
-            '<button aria-controls="%s" data-bs-target="#%s" id="%s" '
-            'aria-expanded="false" data-bs-toggle="collapse" '
-            'class="accordion-header accordion-button gap-2 bg-transparent h6-fs '
-            'fw-bold text-decoration-none text-reset transition-none '
-            'justify-content-between collapsed" type="button">'
-            '<span class="flex-grow-1"><h5>%s</h5></span></button>'
-            '<div aria-labelledby="%s" id="%s" role="region" '
-            'data-bs-parent="#%sCollapse" class="accordion-collapse collapse">'
-            '<div class="accordion-body">%s</div></div></div>'
-            % (tab_id, tab_id, btn_id, esc(doc['title']), btn_id, tab_id,
-               prefix, card_html(doc, pdf, cover))
-        )
+    items = [item_html(doc, pdf, cover, prefix, prefix + 'Collapse')
+             for doc, pdf, cover in by_group.get(key, [])]
     return (
         '<div class="lin22-subsection" data-lin22="%s">'
         '<h3 class="h4 mt-5 mb-3" id="%sHeading">%s</h3>'
@@ -179,6 +186,16 @@ def subsection_html(key, heading, prefix):
         '<div class="accordion s_accordion_highlight" id="%sCollapse">%s'
         '</div></div></div></div>'
         % (key, prefix, esc(heading), prefix, prefix, ''.join(items))
+    )
+
+
+def top_items_html():
+    """ООП ООО/СОО — в существующий верхний аккордеон (lin21EduCollapse),
+    сразу после ООП НОО."""
+    return ''.join(
+        item_html(doc, pdf, cover, 'lin22Top', 'lin21EduCollapse',
+                  extra_attr=' data-lin22-top="%s"' % pdf.id)
+        for doc, pdf, cover in by_group.get('top', [])
     )
 
 
@@ -200,9 +217,38 @@ def remove_old(arch, key):
         arch = arch[:pos] + arch[match_div(arch, pos):]
 
 
+def remove_top_items(arch):
+    marker = 'data-lin22-top="'
+    while True:
+        pos = arch.find(marker)
+        if pos == -1:
+            return arch
+        start = arch.rfind('<div data-name="Accordion Item"', 0, pos)
+        assert start != -1, 'маркер data-lin22-top без карточки аккордеона'
+        arch = arch[:start] + arch[match_div(arch, start):]
+
+
+def insert_top_items(arch, items_html):
+    """Вставить пункты сразу после пункта «ООП начального общего образования»."""
+    if not items_html:
+        return arch
+    acc = arch.find('id="lin21EduCollapse"')
+    assert acc != -1, 'на странице нет верхнего аккордеона lin21EduCollapse'
+    anchor = arch.find('Образовательная программа начального общего образования', acc)
+    if anchor != -1:
+        start = arch.rfind('<div data-name="Accordion Item"', acc, anchor)
+    else:
+        start = arch.find('<div data-name="Accordion Item"', acc)
+    assert start != -1, 'в верхнем аккордеоне нет ни одного пункта'
+    end = match_div(arch, start)
+    return arch[:end] + items_html + arch[end:]
+
+
 def rebuild(arch):
     for key, _heading, _prefix in GROUPS:
         arch = remove_old(arch, key)
+    arch = remove_top_items(arch)
+    arch = insert_top_items(arch, top_items_html())
 
     sec_start, sec_end = find_section(arch)
     section = arch[sec_start:sec_end]
@@ -260,6 +306,9 @@ env.invalidate_all()  # noqa: F821
 cr.commit()
 
 out('=== ГОТОВО ===')
+out('Верхний блок (ООП ООО/СОО): %s' % len(by_group.get('top', [])))
+for doc, pdf, _cover in by_group.get('top', []):
+    out('  /web/content/%s %s' % (pdf.id, doc['title']))
 for key, heading, _prefix in GROUPS:
     out('%s: %s' % (heading, len(by_group.get(key, []))))
     for doc, pdf, _cover in by_group.get(key, []):

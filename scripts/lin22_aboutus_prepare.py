@@ -194,6 +194,40 @@ for folder, key, heading in GROUPS:
         })
         print('%-5s %-55s -> %s' % (key, fname[:55], short))
 
+# ООП ООО/СОО лежат в корне ~/Загрузки и встают в ВЕРХНИЙ аккордеон
+# «Образования» сразу после ООП НОО (группа top).
+EXTRA_DIR = os.path.join(OUT, 'top')
+os.makedirs(EXTRA_DIR, exist_ok=True)
+oop = sorted(f for f in os.listdir(BASE)
+             if f.startswith('ООП') and f.lower().endswith('.pdf'))
+for idx, fname in enumerate([f for f in oop if 'ООО' in f] +
+                            [f for f in oop if 'ООО' not in f], 1):
+    path = os.path.join(BASE, fname)
+    is_ooo = 'ООО' in fname
+    official = ('Образовательная программа основного общего образования' if is_ooo
+                else 'Образовательная программа среднего общего образования')
+    title = official
+    desc = ('ЧОУ «Санкт-Петербургская Гуманитарная Школа «РОСТ», срок реализации — %s. '
+            'Рассмотрено на педагогическом совете (протокол № 29 от 08.06.2026), '
+            'утверждено генеральным директором (приказ № 31/У-26 от 08.06.2026).'
+            % ('5 лет' if is_ooo else '2 года'))
+    cover_name = 'top_%02d.webp' % idx
+    make_cover(path, os.path.join(COVERS, cover_name))
+    shutil.copy2(path, os.path.join(EXTRA_DIR, fname))
+    docs.append({
+        'group': 'top',
+        'heading': '',
+        'file': fname,
+        'path': path,
+        'title': title,
+        'official': official,
+        'desc': desc,
+        'pages': pages_count(path),
+        'size': os.path.getsize(path),
+        'cover': cover_name,
+    })
+    print('%-5s %-55s -> %s' % ('top', fname[:55], title))
+
 with open(os.path.join(OUT, 'docs.json'), 'w', encoding='utf-8') as f:
     json.dump(docs, f, ensure_ascii=False, indent=1)
 
