@@ -9,7 +9,9 @@ page 26) и правится как arch. Скрипт добавляет в р�
 НОО/ООО/СОО/РПВД. Дополнительно в существующий верхний аккордеон
 (lin21EduAccordion) сразу после ООП НОО добавляются образовательные
 программы ООО и СОО (группа top в docs.json). Остальные пункты верхнего
-аккордеона (учебные планы) не трогаются.
+аккордеона (учебные планы) не трогаются. В раздел «Материально-техническое
+обеспечение» в конец аккордеона добавляются два положения об ЭИОС
+(группа mts).
 
 Документы и обложки загружаются в ir.attachment (res_model='ir.ui.view',
 res_id=0, public=True) — как в scripts/lin19_aboutus_documents.py.
@@ -199,6 +201,16 @@ def top_items_html():
     )
 
 
+def mts_items_html():
+    """Положения об ЭИОС — в конец аккордеона «Материально-техническое
+    обеспечение» (lin21MtsCollapse)."""
+    return ''.join(
+        item_html(doc, pdf, cover, 'lin22Mts', 'lin21MtsCollapse',
+                  extra_attr=' data-lin22-mts="%s"' % pdf.id)
+        for doc, pdf, cover in by_group.get('mts', [])
+    )
+
+
 def find_section(arch):
     h2 = arch.find('<h2 id="%s"' % PAGE_MARKER)
     assert h2 != -1, 'нет заголовка раздела «Образование»'
@@ -228,6 +240,17 @@ def remove_top_items(arch):
         arch = arch[:start] + arch[match_div(arch, start):]
 
 
+def remove_mts_items(arch):
+    marker = 'data-lin22-mts="'
+    while True:
+        pos = arch.find(marker)
+        if pos == -1:
+            return arch
+        start = arch.rfind('<div data-name="Accordion Item"', 0, pos)
+        assert start != -1, 'маркер data-lin22-mts без карточки аккордеона'
+        arch = arch[:start] + arch[match_div(arch, start):]
+
+
 def insert_top_items(arch, items_html):
     """Вставить пункты сразу после пункта «ООП начального общего образования»."""
     if not items_html:
@@ -244,11 +267,25 @@ def insert_top_items(arch, items_html):
     return arch[:end] + items_html + arch[end:]
 
 
+def insert_mts_items(arch, items_html):
+    """Добавить пункты в конец аккордеона «Материально-техническое обеспечение»."""
+    if not items_html:
+        return arch
+    pos = arch.find('id="lin21MtsCollapse"')
+    assert pos != -1, 'на странице нет аккордеона lin21MtsCollapse (МТО)'
+    start = arch.rfind('<div', 0, pos)
+    end = match_div(arch, start)
+    close = end - len('</div>')
+    return arch[:close] + items_html + arch[close:]
+
+
 def rebuild(arch):
     for key, _heading, _prefix in GROUPS:
         arch = remove_old(arch, key)
     arch = remove_top_items(arch)
+    arch = remove_mts_items(arch)
     arch = insert_top_items(arch, top_items_html())
+    arch = insert_mts_items(arch, mts_items_html())
 
     sec_start, sec_end = find_section(arch)
     section = arch[sec_start:sec_end]
@@ -308,6 +345,9 @@ cr.commit()
 out('=== ГОТОВО ===')
 out('Верхний блок (ООП ООО/СОО): %s' % len(by_group.get('top', [])))
 for doc, pdf, _cover in by_group.get('top', []):
+    out('  /web/content/%s %s' % (pdf.id, doc['title']))
+out('МТО (положения об ЭИОС): %s' % len(by_group.get('mts', [])))
+for doc, pdf, _cover in by_group.get('mts', []):
     out('  /web/content/%s %s' % (pdf.id, doc['title']))
 for key, heading, _prefix in GROUPS:
     out('%s: %s' % (heading, len(by_group.get(key, []))))

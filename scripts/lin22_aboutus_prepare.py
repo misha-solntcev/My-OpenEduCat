@@ -228,6 +228,40 @@ for idx, fname in enumerate([f for f in oop if 'ООО' in f] +
     })
     print('%-5s %-55s -> %s' % ('top', fname[:55], title))
 
+# Положения для раздела «Материально-техническое обеспечение» — в аккордеон
+# lin21MtsCollapse, в конец (группа mts).
+MTO_DOCS = [
+    ('Положение о ЭОСп.pdf',
+     'Положение об электронной информационно-образовательной среде',
+     'Положение об электронной информационно-образовательной среде'),
+    ('Положение о порядке доступа к ЭОС.pdf',
+     'Положение о порядке доступа к информационно-телекоммуникационным сетям и базам данных',
+     'Положение о порядке доступа участников образовательного процесса к '
+     'информационно-телекоммуникационным сетям и базам данных, учебным и '
+     'методическим материалам, музейным фондам, материально-техническим '
+     'средствам обеспечения образовательной деятельности в ЧОУ СПБГШ «РОСТ»'),
+]
+MTS_DIR = os.path.join(OUT, 'mts')
+os.makedirs(MTS_DIR, exist_ok=True)
+for idx, (fname, title, official) in enumerate(MTO_DOCS, 1):
+    path = os.path.join(BASE, fname)
+    assert os.path.exists(path), path
+    cover_name = 'mts_%02d.webp' % idx
+    make_cover(path, os.path.join(COVERS, cover_name))
+    shutil.copy2(path, os.path.join(MTS_DIR, fname))
+    docs.append({
+        'group': 'mts',
+        'heading': '',
+        'file': fname,
+        'path': path,
+        'title': title,
+        'official': official,
+        'pages': pages_count(path),
+        'size': os.path.getsize(path),
+        'cover': cover_name,
+    })
+    print('%-5s %-55s -> %s' % ('mts', fname[:55], title))
+
 with open(os.path.join(OUT, 'docs.json'), 'w', encoding='utf-8') as f:
     json.dump(docs, f, ensure_ascii=False, indent=1)
 
