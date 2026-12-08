@@ -113,6 +113,106 @@ class TestSessionSmoke(common.TransactionCase):
                 timing_id=False)
 
 
+class TestParentSessionAccess(common.TransactionCase):
+    """Родитель видит расписание класса своего ребёнка (LIN-20).
+
+    Регресс: правило «Student Session rule» сужало чтение op.session
+    ветками user.user_line / session.user_ids. У родителя user.user_line
+    пуст, а session.user_ids — stored compute, рассчитанный до выдачи
+    ребёнку учётной записи. Родитель не видел ни одной сессии.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.env = self.env(context={'lang': 'en_US'})
+        year = self.env['op.academic.year'].create({
+            'name': '2026/2027 (test parent access)',
+            'start_date': '2026-09-01', 'end_date': '2027-06-30'})
+        course = self.env['op.course'].create({
+            'name': 'Test course parent access', 'code': 'TPA'})
+        self.batch = self.env['op.batch'].create({
+            'name': 'Test class parent access', 'code': 'TPAB',
+            'start_date': '2026-09-01', 'end_date': '2027-06-30',
+            'course_id': course.id})
+        timing = self.env['op.timing'].create({
+            'name': 'Test slot parent access', 'lesson_hour': 8,
+            'lesson_minute': 30, 'duration': 40, 'sequence': 999})
+        faculty = self.env['op.faculty'].create({
+            'name': 'Teacher parent access', 'first_name': 'T',
+            'last_name': 'Teacher'})
+        subject = self.env['op.subject'].create({
+            'name': 'Subject parent access', 'code': 'TPAS'})
+        self.session = self.env['op.session'].create({
+            'timing_id': timing.id,
+            'start_datetime': '2026-12-07 06:00:00',
+            'end_datetime': '2026-12-07 06:40:00',
+            'faculty_id': faculty.id,
+            'batch_id': self.batch.id,
+            'subject_id': subject.id,
+            'course_id': course.id,
+        })
+
+        student_group = self.env.ref('openeducat_core.group_op_students')
+        parent_user = self.env['res.users'].create({
+            'name': 'Parent of child',
+            'login': 'parent_of_child@example.org',
+            'groups_id': [(6, 0, [student_group.id])],
+        })
+        child_user = self.env['res.users'].create({
+            'name': 'Child student',
+            'login': 'child_student@example.org',
+            'groups_id': [(6, 0, [student_group.id])],
+        })
+        self.parent_user = parent_user
+        child_user.child_ids = [(6, 0, parent_user.ids)]
+        parent_user.child_ids = [(6, 0, child_user.ids)]
+
+        child = self.env['op.student'].create({
+            'name': 'Child student record',
+            'first_name': 'Child',
+            'last_name': 'Student',
+            'user_id': child_user.id,
+            'gender': 'm',
+        })
+        self.env['op.student.course'].create({
+            'student_id': child.id,
+            'course_id': course.id,
+            'batch_id': self.batch.id,
+            'academic_years_id': year.id,
+            'state': 'running',
+        })
+
+    def test_parent_sees_child_class_sessions(self):
+        Session = self.env['op.session']
+        visible = Session.with_user(self.parent_user).search([
+            ('id', '=', self.session.id)])
+        self.assertTrue(
+            visible,
+            'родитель должен видеть уроки класса своего ребёнка (LIN-20)')
+
+    def test_parent_does_not_see_other_class_sessions(self):
+        other_course = self.env['op.course'].create({
+            'name': 'Other course parent access', 'code': 'TPO'})
+        other_batch = self.env['op.batch'].create({
+            'name': 'Other class parent access', 'code': 'TPOB',
+            'start_date': '2026-09-01', 'end_date': '2027-06-30',
+            'course_id': other_course.id})
+        other = self.env['op.session'].create({
+            'timing_id': self.session.timing_id.id,
+            'start_datetime': '2026-12-07 07:00:00',
+            'end_datetime': '2026-12-07 07:40:00',
+            'faculty_id': self.session.faculty_id.id,
+            'batch_id': other_batch.id,
+            'subject_id': self.session.subject_id.id,
+            'course_id': other_course.id,
+        })
+        visible = self.env['op.session'].with_user(self.parent_user).search([
+            ('id', '=', other.id)])
+        self.assertFalse(
+            visible,
+            'родитель не должен видеть уроки чужого класса')
+
+
 class TestImportLastWeek(common.TransactionCase):
     """Импорт в мастере «Создать расписание» (action_import_last_week).
 
