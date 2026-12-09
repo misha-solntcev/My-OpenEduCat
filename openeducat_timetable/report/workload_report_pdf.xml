@@ -55,7 +55,11 @@
                     .wl-head { text-align: center; vertical-align: middle; font-weight: bold; background: #E9E5EA; }
                     .wl-day { text-align: center; vertical-align: middle; font-weight: bold; background: #D9D2DC; }
                     .wl-sh { background: #EFEFEF; }
-                    .wl-sep { border-top: 0.35mm solid #000 !important; }
+                    <!-- Разделитель учителей: wkhtmltopdf в border-collapse
+                         перебивает серую границу 0.28mm только при ширине
+                         >= 2px (0.35mm и 0.5mm проигрывают — проверено
+                         рендером), поэтому 0.53mm (ровно 2px). -->
+                    .wl-sep { border-top: 0.53mm solid #000 !important; }
                 </style>
                 <t t-foreach="docs" t-as="doc">
                     <t t-set="matrix" t-value="doc._build_matrix()"/>

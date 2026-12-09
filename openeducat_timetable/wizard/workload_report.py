@@ -159,7 +159,7 @@ class WorkloadReport(models.TransientModel):
         ws.freeze_panes(2, 2)
         ws.set_margins(0.3, 0.3, 0.4, 0.4)
         ws.set_print_scale(79)
-        ws.set_default_row(16)
+        ws.set_default_row(20)  # 5.6мм печати при 79% — как строка PDF
         ws.set_row(0, 20)
         ws.set_row(1, 20)
         def fmt(**kw):
@@ -233,22 +233,25 @@ class WorkloadReport(models.TransientModel):
                 ws.write(row, 1, subj['name'],
                          f_label_t if top else f_label)
                 col = 2
-                # При 31 ед. (~30 символов в строке) длинные предметы
-                # переносятся: строке нужно 2 строки текста.
-                tall = len(subj['name']) > 30
+                # Число строк текста: перенос названия предмета (при 31 ед.
+                # ~30 символов в строке) или совмещённые классы через \n.
+                lines_x = max(
+                    (len(subj['name']) + 29) // 30,
+                    max((v.count('\n') + 1 for v in subj['cells'].values()),
+                        default=1),
+                )
                 for di, d in enumerate(matrix['days']):
                     for n in d['lessons']:
                         val = subj['cells'].get('%s:%s' % (d['id'], n), '')
-                        if '\n' in val:
-                            tall = True
                         if top:
                             f = f_cell_sh_t if di % 2 else f_cell_t
                         else:
                             f = f_cell_sh if di % 2 else f_cell
                         ws.write(row, col, val, f)
                         col += 1
-                if tall:
-                    ws.set_row(row, 32)
+                # Высота строки как в PDF: (0.65 + 4.95*lines) мм печати,
+                # перевод в pt файла: /0.79 (масштаб) /0.3528 (мм→pt).
+                ws.set_row(row, round((0.65 + 4.95 * max(lines_x, 1)) / 0.79 / 0.3528))
                 row += 1
             if row - 1 > first:
                 ws.merge_range(first, 0, row - 1, 0, t['name'], f_teach_t)
