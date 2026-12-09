@@ -200,21 +200,21 @@ class WorkloadReport(models.TransientModel):
         ws.set_column(0, 0, 16)
         ws.set_column(1, 1, 31)
         ws.set_column(2, 2 + sum(d['width'] for d in matrix['days']), 3.5)
-        # Разрывы страниц по ширине — та же раскладка, что в PDF:
-        # лист 1 = ФИО + Предмет + Пн + Вт, лист 2 = Ср + Чт + Пт.
-        # Задаём явно, чтобы Excel/LibreOffice не вставили свои разрезы.
-        # Бюджет портретной страницы при 79%: ~907px печатной ширины;
-        # ФИО (18 ед.) = 131px, Предмет (38 ед.) = 271px, колонка 3.5 ед. ≈ 29.5px.
-        budget = 907
-        labels_px = 131 + 271
+        # Разрывы страниц по ширине — заданы явно, чтобы Excel/LibreOffice
+        # не вставили свои разрезы посреди дня. Калибровано рендером
+        # LibreOffice (портрет, 79%): ФИО (16 ед.) = 117px, Предмет
+        # (31 ед.) = 222px; с ними лист 1 вмещает Пн+Вт (14 колонок),
+        # лист 2 = Ср–Пт без меток. Раскладка как в PDF.
+        budget = 770
+        labels_px = 117 + 222
         page_px = labels_px
         breaks = []
         col = 2
-        for d in matrix['days']:
+        for i, d in enumerate(matrix['days']):
             w = d['width'] * 29.5
-            if page_px + w > budget and page_px > labels_px:
+            if page_px + w > budget and i > 0:
                 breaks.append(col)
-                page_px = labels_px
+                page_px = 0  # метки-колонки только на первом листе
             page_px += w
             col += d['width']
         ws.set_v_pagebreaks(breaks)
