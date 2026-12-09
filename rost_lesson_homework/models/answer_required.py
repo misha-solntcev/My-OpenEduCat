@@ -75,6 +75,15 @@ class OpAssignment(models.Model):
 class OpAssignmentSubLine(models.Model):
     _inherit = 'op.assignment.sub.line'
 
+    # Предмет задания — для группировки списка «Сдачи» по предмету:
+    # default_group_by="hw_subject_id" подставляет rost_school_access
+    # (views/assignment_default_groupby.xml), фильтр-пункт «Предмет» —
+    # views/assignment_sub_line_search.xml там же.
+    # related без store: group_by по related-полю работает и так.
+    hw_subject_id = fields.Many2one(
+        'op.subject', string='Предмет',
+        related='assignment_id.subject_id')
+
     # Комментарий учителя при «на доработку»/приёмке. Отдельно от note:
     # note хранит ответ ученика (миниапп пишет его при сдаче).
     teacher_note = fields.Text('Комментарий учителя')
