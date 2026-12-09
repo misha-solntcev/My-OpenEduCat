@@ -198,8 +198,8 @@ class WorkloadReport(models.TransientModel):
         f_cell_t = fmt(**dict(p_cell, top=1, top_color='#000000'))
         f_cell_sh_t = fmt(**dict(p_cell, bg_color=shade, top=1,
                                  top_color='#000000'))
-        ws.set_column(0, 0, 15)
-        ws.set_column(1, 1, 41)
+        ws.set_column(0, 0, 18)
+        ws.set_column(1, 1, 38)
         ws.set_column(2, 2 + sum(d['width'] for d in matrix['days']), 3.5)
         # Единственная настройка печати поверх масштаба — разрыв перед
         # днём, который не влезает на страницу по ширине: день никогда

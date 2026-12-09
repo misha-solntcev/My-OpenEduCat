@@ -74,8 +74,8 @@
                         <table class="wl">
                             <colgroup>
                                 <t t-if="page['labels']">
-                                    <col style="width:40mm"/>
-                                    <col style="width:60mm"/>
+                                    <col style="width:33mm"/>
+                                    <col style="width:67mm"/>
                                 </t>
                                 <t t-foreach="page['days']" t-as="d">
                                     <t t-foreach="d['lessons']" t-as="n">
