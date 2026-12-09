@@ -2,9 +2,9 @@
 <odoo>
 
     <record id="paperformat_workload_a4_landscape" model="report.paperformat">
-        <field name="name">Нагрузка школы A4 альбомно</field>
+        <field name="name">Нагрузка школы A4 портрет</field>
         <field name="format">A4</field>
-        <field name="orientation">Landscape</field>
+        <field name="orientation">Portrait</field>
         <field name="margin_top">10</field>
         <field name="margin_bottom">10</field>
         <field name="margin_left">7.6</field>
@@ -12,6 +12,8 @@
         <field name="header_line" eval="False"/>
         <field name="header_spacing">0</field>
         <field name="dpi">96</field>
+        <!-- mm-ширины вёрстки не должны ужиматься smart-shrinking'ом -->
+        <field name="disable_shrinking" eval="True"/>
     </record>
 
     <record id="action_report_workload_pdf" model="ir.actions.report">
@@ -25,9 +27,11 @@
     </record>
 
     <!-- PDF не зависит от приложения печати: вёрстка фиксирована в мм.
-         Лист 1 — полоска ФИО/Предмет, лист 2 — все дни Пн–Пт; высоты строк
-         одинаковы на обоих листах, чтобы полоску можно было отрезать и
-         приклеить слева к сетке дней (как в XLSX). -->
+         Портрет, 2 листа: лист 1 — ФИО + Предмет (40+60 мм, как было)
+         и Пн–Вт; лист 2 — остальные дни во всю ширину без подписей.
+         Высоты строк на обоих листах считаются из одних данных и
+         детерминированы line-height'ом, поэтому строки совпадают.
+         Печатная площадь: 194.8 x 277 мм (A4 минус поля 7.6/10 мм). -->
     <template id="report_workload_pdf">
         <t t-call="web.html_container">
             <t t-call="web.basic_layout">
@@ -43,6 +47,7 @@
                         box-sizing: border-box;
                         font-family: "Times New Roman", Times, serif;
                         font-size: 9.5pt; padding: 0.3mm 1mm;
+                        line-height: 4.4mm;
                     }
                     .wl-label { text-align: left; vertical-align: middle; }
                     .wl-teach { text-align: left; vertical-align: middle; font-weight: bold; }
@@ -55,58 +60,37 @@
                 <t t-foreach="docs" t-as="doc">
                     <t t-set="matrix" t-value="doc._build_matrix()"/>
                     <!-- Адаптация под число строк: всё должно лечь на 2 листа
-                         A4 альбомно (190мм печатной высоты). f сжимает высоты,
+                         A4 портрет (277 мм печатной высоты). f сжимает высоты,
                          шрифт и паддинг, если строк больше, чем вмещает лист. -->
-                    <t t-set="rows" t-value="[s for t in matrix['teachers'] for s in t['subjects']]"/>
-                    <t t-set="n" t-value="len(rows)"/>
-                    <t t-set="k" t-value="len([s for s in rows if len(s['name']) > 36 or len([v for v in s['cells'].values() if '\n' in v]) > 0])"/>
-                    <t t-set="f" t-value="min(1.0, 190.0 / (11 + 4.5*n + 3.9*k))"/>
+                    <t t-set="f" t-value="min(1.0, 277.0 / matrix['total_h'])"/>
                     <style>
-                        .wl td, .wl th { font-size: <t t-esc="9.5*f"/>pt; padding: <t t-esc="0.3*f"/>mm 1mm; }
+                        .wl td, .wl th { font-size: <t t-esc="9.5*f"/>pt; padding: <t t-esc="0.3*f"/>mm 1mm; line-height: <t t-esc="4.4*f"/>mm; }
                     </style>
 
-                    <!-- Лист 1: только ФИО / Предмет -->
-                    <div style="page-break-after: always;">
+                    <t t-foreach="matrix['pages']" t-as="page">
+                    <div t-att-style="'page-break-after:' + ('always' if page_index + 1 &lt; len(matrix['pages']) else 'auto')">
+                        <!-- Ширина = сумма колонок; колонки классов
+                             сужены, чтобы влезть в печатную область. -->
                         <table class="wl">
                             <colgroup>
-                                <col style="width:40mm"/>
-                                <col style="width:60mm"/>
-                            </colgroup>
-                            <tr t-att-style="'height:' + str(11*f) + 'mm'">
-                                <th colspan="2" class="wl-head">ФИО / Предмет</th>
-                            </tr>
-                            <t t-foreach="matrix['teachers']" t-as="t">
-                                <t t-foreach="t['subjects']" t-as="subj">
-                                    <t t-set="tall" t-value="len(subj['name']) > 36 or len([v for v in subj['cells'].values() if '\n' in v]) > 0"/>
-                                    <tr t-att-style="'height:' + str((8.4 if tall else 4.5)*f) + 'mm'">
-                                        <td t-if="subj_index == 0" t-att-rowspan="len(t['subjects'])"
-                                            class="wl-teach wl-sep" t-esc="t['name']"/>
-                                        <td t-att-class="'wl-label' + (' wl-sep' if subj_index == 0 else '')"
-                                            t-esc="subj['name']"/>
-                                    </tr>
+                                <t t-if="page['labels']">
+                                    <col style="width:40mm"/>
+                                    <col style="width:60mm"/>
                                 </t>
-                            </t>
-                        </table>
-                    </div>
-
-                    <!-- Лист 2: все дни Пн–Пт -->
-                    <div>
-                        <t t-set="colp" t-value="100.0 / sum(x['width'] for x in matrix['days'])"/>
-                        <table class="wl" style="width:100%">
-                            <colgroup>
-                                <t t-foreach="matrix['days']" t-as="d">
+                                <t t-foreach="page['days']" t-as="d">
                                     <t t-foreach="d['lessons']" t-as="n">
-                                        <col t-att-style="'width:' + str(colp) + '%'"/>
+                                        <col t-att-style="'width:' + str(page['colw']) + 'mm'"/>
                                     </t>
                                 </t>
                             </colgroup>
-                            <tr t-att-style="'height:' + str(5.5*f) + 'mm'">
-                                <t t-foreach="matrix['days']" t-as="d">
+                            <tr t-att-style="'height:' + str(5.6*f) + 'mm'">
+                                <th t-if="page['labels']" colspan="2" rowspan="2" class="wl-head">ФИО / Предмет</th>
+                                <t t-foreach="page['days']" t-as="d">
                                     <th t-att-colspan="d['width']" class="wl-day" t-esc="d['name']"/>
                                 </t>
                             </tr>
-                            <tr t-att-style="'height:' + str(5.5*f) + 'mm'">
-                                <t t-foreach="matrix['days']" t-as="d">
+                            <tr t-att-style="'height:' + str(5.6*f) + 'mm'">
+                                <t t-foreach="page['days']" t-as="d">
                                     <t t-foreach="d['lessons']" t-as="n">
                                         <th t-att-class="'wl-head' + (' wl-sh' if d_index % 2 else '')" t-esc="n"/>
                                     </t>
@@ -114,9 +98,16 @@
                             </tr>
                             <t t-foreach="matrix['teachers']" t-as="t">
                                 <t t-foreach="t['subjects']" t-as="subj">
-                                    <t t-set="tall" t-value="len(subj['name']) > 36 or len([v for v in subj['cells'].values() if '\n' in v]) > 0"/>
-                                    <tr t-att-style="'height:' + str((8.4 if tall else 4.5)*f) + 'mm'">
-                                        <t t-foreach="matrix['days']" t-as="d">
+                                    <tr t-att-style="'height:' + str((0.65 + 4.95*subj['lines'])*f) + 'mm'">
+                                        <t t-if="page['labels'] and subj_index == 0">
+                                            <td t-att-rowspan="len(t['subjects'])"
+                                                class="wl-teach wl-sep" t-esc="t['name']"/>
+                                        </t>
+                                        <t t-if="page['labels']">
+                                            <td t-att-class="'wl-label' + (' wl-sep' if subj_index == 0 else '')"
+                                                t-esc="subj['name']"/>
+                                        </t>
+                                        <t t-foreach="page['days']" t-as="d">
                                             <t t-foreach="d['lessons']" t-as="n">
                                                 <td t-att-class="'wl-cell' + (' wl-sh' if d_index % 2 else '') + (' wl-sep' if subj_index == 0 else '')"
                                                     t-esc="subj['cells'].get('%s:%s' % (d['id'], n), '')"/>
@@ -127,6 +118,7 @@
                             </t>
                         </table>
                     </div>
+                    </t>
                 </t>
             </t>
         </t>

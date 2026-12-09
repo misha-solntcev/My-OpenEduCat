@@ -37,13 +37,11 @@ class WorkloadReport(models.TransientModel):
 
     @staticmethod
     def _short_batch(name):
-        """«10 А  2026/2027» -> «10А» (год в ячейке не нужен)."""
+        """«10 А  2026/2027» -> «10» (буква параллели и год не нужны)."""
         parts = (name or '').split()
         if not parts:
             return ''
-        if len(parts) > 1 and not parts[1][:1].isdigit():
-            return parts[0] + parts[1]
-        return parts[0]
+        return re.sub(r'\D+$', '', parts[0]) or parts[0]
 
     @staticmethod
     def _short_faculty(name):
@@ -85,29 +83,66 @@ class WorkloadReport(models.TransientModel):
             subj['cells'].setdefault(key, set()).add(
                 self._short_batch(s.batch_id.name))
         teacher_list = []
+        # Высоты строк по факту рендера wkhtmltopdf (замер по сетке PNG,
+        # 100 dpi): строка = 0.65 + 4.95 мм * на число строк текста.
+        # Название предмета переносится в колонке 60 мм (~30 символов на
+        # строку при 9.5pt); совмещённые классы дают строки через \n.
+        total_h = 11.2  # две строки шапки
         for t in sorted(teachers.values(), key=lambda x: x['name']):
             subjects = []
             for subj in sorted(t['subjects'].values(),
                                key=lambda x: x['name']):
+                cells = {
+                    k: '\n'.join(sorted(
+                        v, key=lambda l: int(re.match(r'\d+', l).group())))
+                    for k, v in subj['cells'].items()
+                }
+                lines = max(
+                    (len(subj['name']) + 29) // 30,
+                    max(v.count('\n') + 1 for v in cells.values()),
+                    1)
+                total_h += 0.65 + 4.95 * lines
                 subjects.append({
                     'name': subj['name'],
-                    'cells': {
-                        k: '\n'.join(sorted(
-                            v, key=lambda l: int(re.match(r'\d+', l).group())))
-                        for k, v in subj['cells'].items()
-                    },
+                    'lines': lines,
+                    'cells': cells,
                 })
             teacher_list.append({'name': t['name'], 'subjects': subjects})
+        # Дни делим на 2 страницы: лист 1 несёт колонки ФИО + Предмет
+        # (100 мм), поэтому вмещает мало уроковых колонок; лист 2 — все
+        # остальные дни во всю ширину без подписей. Высоты строк на обоих
+        # листах считаются из одних данных, поэтому строки совпадают.
+        day_list = [{
+            'id': d.id,
+            'name': d.name,
+            'width': widths[d.id],
+            'lessons': list(range(1, widths[d.id] + 1)),
+        } for d in days]
+        pages, page = [], []
+        budget = 14  # лист с подписями: 194.8 - 100 мм на ФИО/Предмет
+        for d in day_list:
+            cols = sum(x['width'] for x in page) + d['width']
+            if page and cols > budget:
+                pages.append({'days': page, 'labels': True})
+                page, budget = [], 27  # остальные листы — на всю ширину
+                # (94.8 мм / 3.5 мм на колонку ≈ 27 колонок)
+            page.append(d)
+        if page:
+            pages.append({'days': page, 'labels': bool(pages) is False})
+        for page in pages:
+            # Таблица без явной ширины = сумма колонок. Колонки с классами
+            # сужаем до шага 0.1 мм, чтобы сумма влезла в печатную область
+            # (body в PDF даёт ~4 мм индента: доступно ~190.7 мм).
+            free = 190.0 - (100.0 if page['labels'] else 0.0)
+            page['colw'] = int(
+                free / sum(x['width'] for x in page['days']) * 10) / 10
         return {
             'start_date': str(self.start_date),
             'end_date': str(self.end_date),
-            'days': [{
-                'id': d.id,
-                'name': d.name,
-                'width': widths[d.id],
-                'lessons': list(range(1, widths[d.id] + 1)),
-            } for d in days],
+            'days': day_list,
+            'pages': pages,
             'teachers': teacher_list,
+            'total_h': total_h,
         }
 
     def action_export_xlsx(self):
@@ -116,14 +151,14 @@ class WorkloadReport(models.TransientModel):
         output = io.BytesIO()
         wb = xlsxwriter.Workbook(output, {'in_memory': True})
         ws = wb.add_worksheet('Нагрузка')
-        # Печать из Excel: A4 альбомно; лист 1 — только ФИО/Предмет,
-        # лист 2 — все дни Пн–Пт. Шапка повторяется на каждом листе.
+        # Печать: A4 альбомно, масштаб 79% (шрифт 12 → ~9,5pt на печати),
+        # шапка повторяется на каждой странице. Ориентацию/масштаб можно
+        # поменять в диалоге печати.
         ws.set_landscape()
         ws.set_paper(9)  # A4
         ws.repeat_rows(0, 1)
         ws.freeze_panes(2, 2)
         ws.set_margins(0.3, 0.3, 0.4, 0.4)
-        # 79%: шрифт 12 даёт ~9,5pt на печати.
         ws.set_print_scale(79)
         ws.set_default_row(16)
         ws.set_row(0, 20)
@@ -166,10 +201,24 @@ class WorkloadReport(models.TransientModel):
         ws.set_column(0, 0, 18)
         ws.set_column(1, 1, 31)
         ws.set_column(2, 2 + sum(d['width'] for d in matrix['days']), 3.5)
-        # Разрыв после колонок ФИО/Предмет: лист 1 — полоска подписей строк,
-        # лист 2 — все дни Пн–Пт без подписей. Полоску можно отрезать и
-        # приклеить слева к листу с днями — получится полная таблица.
-        ws.set_v_pagebreaks([2])
+        # Единственная настройка печати поверх масштаба — разрыв перед
+        # днём, который не влезает на страницу по ширине: день никогда
+        # не режется пополам, а страницы заполняются почти полностью.
+        # Калибровка по рендеру LibreOffice (79%): А4 альбомно вмещает
+        # ФИО+Предмет (~460 px) и ~3.5 дня; день = 36 px на колонку урока.
+        budget = 1340
+        labels_px = 460
+        page_px = labels_px
+        breaks = []
+        col = 2
+        for d in matrix['days']:
+            w = d['width'] * 36
+            if page_px + w > budget and page_px > labels_px:
+                breaks.append(col)
+                page_px = labels_px
+            page_px += w
+            col += d['width']
+        ws.set_v_pagebreaks(breaks)
         ws.merge_range(0, 0, 1, 1, 'ФИО / Предмет', f_head)
         col = 2
         for di, d in enumerate(matrix['days']):
