@@ -6,18 +6,33 @@
             <field name="priority" eval="8"/>
             <field name="arch" type="xml">
                 <list string="Assignment">
-                    <field name="name"/>
-                    <field name="course_id"/>
-                    <field name="batch_id"/>
-                    <field name="subject_id"/>
-                    <field name="faculty_id" optional="show"/>
-                    <field name="reviewer" optional="show"/>
-                    <field name="assignment_type" string="Type" optional="show"/>
-                    <field name="issued_date" optional="show"/>
-                    <field name="submission_date" optional="show"/>
-                    <field name="allocation_ids" invisible="1"/>
-                    <field name="assignment_sub_line" invisible="1"/>
-                    <field name="state"/>
+                    <!-- 2026-12-09: все колонки optional — настройка состава
+                         столбцов через интерфейс (звёздочка в заголовке);
+                         служебные (allocation_ids, assignment_sub_line)
+                         остались invisible — они для доменов, не для глаз.
+                         Дефолт скрыты: Рецензент, Тип, Назначено,
+                         Ответы на задания (по запросу). Первая колонка —
+                         «Выдано» (issued_date, related из grading.assignment);
+                         «Сдать до» (submission_date) — перед «Состоянием»
+                         (2026-12-09, запрос). «Курс» и «Параллель» —
+                         только персонал (учителя, завуч, админ): groups=
+                         вырезает колонку целиком для ученика и родителя —
+                         её нет ни в списке, ни в optional-меню (паттерн
+                         account: groups + optional). Параллель —
+                         optional=hide для всех: по каждой параллели один
+                         класс, колонка дублирует «Курс». -->
+                    <field name="issued_date" string="Выдано" optional="show"/>
+                    <field name="name" string="Домашнее задание" optional="show"/>
+                    <field name="course_id" optional="show" groups="openeducat_assignment.group_op_assignment_user,openeducat_assignment.group_teacher_assignment"/>
+                    <field name="batch_id" string="Параллель" optional="hide" groups="openeducat_assignment.group_op_assignment_user,openeducat_assignment.group_teacher_assignment"/>
+                    <field name="subject_id" string="Предмет" optional="show"/>
+                    <field name="faculty_id" string="Учитель" optional="show"/>
+                    <field name="reviewer" string="Рецензент" optional="hide"/>
+                    <field name="assignment_type" string="Тип" optional="hide"/>
+                    <field name="allocation_ids" string="Назначено" optional="hide" widget="many2many_tags"/>
+                    <field name="assignment_sub_line_count" string="Ответы на задания" optional="hide"/>
+                    <field name="submission_date" string="Сдать до" optional="show"/>
+                    <field name="state" string="Состояние" optional="show"/>
                 </list>
             </field>
         </record>

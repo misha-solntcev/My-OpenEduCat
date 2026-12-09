@@ -91,7 +91,12 @@
     <record id="openeducat_assignment.menu_op_assignment_main" model="ir.ui.menu">
         <field name="groups_id" eval="[(6, 0, [ref('openeducat_assignment.group_teacher_assignment'), ref('openeducat_assignment.group_student_assignment')])]"/>
     </record>
-    <!-- Список заданий (action): учителю тоже; ACL через *_faculty в CSV -->
+    <!-- Список заданий (action): учителю тоже; ACL через *_faculty в CSV.
+         Дефолтная группировка «Предмет» — для ВСЕХ ролей одинаковая
+         (2026-12-09): default_group_by в arch списка
+         (views/assignment_default_groupby.xml). Вариант через
+         search_default_* в context действия проверен вживую и не работает —
+         не используем. -->
     <record id="openeducat_assignment.menu_op_assignment_sub" model="ir.ui.menu">
         <field name="groups_id"
                eval="[(6, 0, [ref('openeducat_assignment.group_op_assignment_user'), ref('openeducat_assignment.group_op_assignment_manager'), ref('openeducat_assignment.group_teacher_assignment'), ref('openeducat_assignment.group_student_assignment')])]"/>
@@ -100,7 +105,9 @@
          всей школы (правило «Учитель: читает все работы»). До 02.12.2026
          учитель видел пункт только потому, что состоял в группе «Ученик»
          (207) — остаток старого мастера каналов. Роли почищены, группа
-         добавлена явно. -->
+         добавлена явно. Группировка «Предмет» — default_group_by, поле
+         hw_subject_id из rost_lesson_homework
+         (views/assignment_default_groupby.xml). -->
     <record id="openeducat_assignment.menu_op_assignment_sub_line_sub" model="ir.ui.menu">
         <field name="groups_id"
                eval="[(6, 0, [ref('openeducat_assignment.group_student_assignment'), ref('openeducat_assignment.group_teacher_assignment')])]"/>

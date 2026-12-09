@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!--
+      Дефолтная группировка списков «Задания» и «Сдачи» по предмету —
+      одна для всех ролей (2026-12-09).
+
+      Механизм: атрибут default_group_by на <list> — штатный arch-параметр;
+      клиент (web/static/src/model/relational_model/relational_model.js,
+      «apply default groupBy if any») применяет его при пустом groupBy,
+      поверх любых контекстов и сохранённых состояний. Вариант через
+      search_default_* в context действия проверен вживую и НЕ работает:
+      контекст доезжает до клиента, но дефолт активации не получает.
+
+      Для «Сдач» поле hw_subject_id (related assignment_id.subject_id)
+      добавляет rost_lesson_homework; на op.assignment предмет — штатное
+      поле subject_id.
+    -->
+
+    <record id="view_op_assignment_tree_rost" model="ir.ui.view">
+        <field name="name">op.assignment.list.rost</field>
+        <field name="model">op.assignment</field>
+        <field name="inherit_id"
+               ref="openeducat_assignment.view_op_assignment_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//list" position="attributes">
+                <attribute name="default_group_by">subject_id</attribute>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_op_assignment_sub_line_tree_rost" model="ir.ui.view">
+        <field name="name">op.assignment.sub.line.list.rost</field>
+        <field name="model">op.assignment.sub.line</field>
+        <field name="inherit_id"
+               ref="openeducat_assignment.view_op_assignment_sub_line_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//list" position="attributes">
+                <attribute name="default_group_by">hw_subject_id</attribute>
+            </xpath>
+        </field>
+    </record>
+
+</odoo>

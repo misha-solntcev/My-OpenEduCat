@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!--
+      Группировка «Предмет» в поиске «Сдач»: default_group_by
+      (views/assignment_default_groupby.xml) группирует списки по полю
+      модели, а валидатор вьюх Odoo 18 принимает только поля самой модели —
+      прямой путь assignment_id.subject_id в context="{'group_by': …}"
+      отвергает («Unknown field»). Фильтр здесь ещё и пункт меню
+      «Группировка → Предмет» для всех ролей.
+
+      Поле hw_subject_id — related('assignment_id.subject_id') из
+      rost_lesson_homework (models/answer_required.py); зависимость
+      rost_lesson_homework объявлена в __manifest__.py.
+    -->
+
+    <record id="view_op_assignment_sub_line_search_hw" model="ir.ui.view">
+        <field name="name">op.assignment.sub.line.search.rost</field>
+        <field name="model">op.assignment.sub.line</field>
+        <field name="inherit_id"
+               ref="openeducat_assignment.view_op_assignment_sub_line_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='group_by_assignment_state']"
+                   position="before">
+                <filter string="Предмет" domain="[]"
+                        name="group_by_assignment_subject"
+                        context="{'group_by':'hw_subject_id'}"/>
+            </xpath>
+        </field>
+    </record>
+
+</odoo>
