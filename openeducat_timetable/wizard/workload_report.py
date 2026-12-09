@@ -151,10 +151,9 @@ class WorkloadReport(models.TransientModel):
         output = io.BytesIO()
         wb = xlsxwriter.Workbook(output, {'in_memory': True})
         ws = wb.add_worksheet('Нагрузка')
-        # Печать: A4 альбомно, масштаб 79% (шрифт 12 → ~9,5pt на печати),
-        # шапка повторяется на каждой странице. Ориентацию/масштаб можно
-        # поменять в диалоге печати.
-        ws.set_landscape()
+        # Печать из Excel: A4 портретно (как PDF), масштаб 79% (шрифт 12
+        # даёт ~9,5pt на печати). Лист 1 — ФИО + Предмет + Пн–Вт, лист 2 —
+        # Ср–Пт; разрывы заданы ниже по границам дней.
         ws.set_paper(9)  # A4
         ws.repeat_rows(0, 1)
         ws.freeze_panes(2, 2)
@@ -201,18 +200,18 @@ class WorkloadReport(models.TransientModel):
         ws.set_column(0, 0, 18)
         ws.set_column(1, 1, 38)
         ws.set_column(2, 2 + sum(d['width'] for d in matrix['days']), 3.5)
-        # Единственная настройка печати поверх масштаба — разрыв перед
-        # днём, который не влезает на страницу по ширине: день никогда
-        # не режется пополам, а страницы заполняются почти полностью.
-        # Калибровка по рендеру LibreOffice (79%): А4 альбомно вмещает
-        # ФИО+Предмет (~460 px) и ~3.5 дня; день = 36 px на колонку урока.
-        budget = 1340
-        labels_px = 460
+        # Разрывы страниц по ширине — та же раскладка, что в PDF:
+        # лист 1 = ФИО + Предмет + Пн + Вт, лист 2 = Ср + Чт + Пт.
+        # Задаём явно, чтобы Excel/LibreOffice не вставили свои разрезы.
+        # Бюджет портретной страницы при 79%: ~907px печатной ширины;
+        # ФИО (18 ед.) = 131px, Предмет (38 ед.) = 271px, колонка 3.5 ед. ≈ 29.5px.
+        budget = 907
+        labels_px = 131 + 271
         page_px = labels_px
         breaks = []
         col = 2
         for d in matrix['days']:
-            w = d['width'] * 36
+            w = d['width'] * 29.5
             if page_px + w > budget and page_px > labels_px:
                 breaks.append(col)
                 page_px = labels_px
