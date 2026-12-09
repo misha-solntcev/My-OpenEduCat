@@ -197,8 +197,8 @@ class WorkloadReport(models.TransientModel):
         f_cell_t = fmt(**dict(p_cell, top=1, top_color='#000000'))
         f_cell_sh_t = fmt(**dict(p_cell, bg_color=shade, top=1,
                                  top_color='#000000'))
-        ws.set_column(0, 0, 18)
-        ws.set_column(1, 1, 38)
+        ws.set_column(0, 0, 16)
+        ws.set_column(1, 1, 31)
         ws.set_column(2, 2 + sum(d['width'] for d in matrix['days']), 3.5)
         # Разрывы страниц по ширине — та же раскладка, что в PDF:
         # лист 1 = ФИО + Предмет + Пн + Вт, лист 2 = Ср + Чт + Пт.
@@ -233,7 +233,9 @@ class WorkloadReport(models.TransientModel):
                 ws.write(row, 1, subj['name'],
                          f_label_t if top else f_label)
                 col = 2
-                tall = len(subj['name']) > 36
+                # При 31 ед. (~30 символов в строке) длинные предметы
+                # переносятся: строке нужно 2 строки текста.
+                tall = len(subj['name']) > 30
                 for di, d in enumerate(matrix['days']):
                     for n in d['lessons']:
                         val = subj['cells'].get('%s:%s' % (d['id'], n), '')
@@ -246,7 +248,7 @@ class WorkloadReport(models.TransientModel):
                         ws.write(row, col, val, f)
                         col += 1
                 if tall:
-                    ws.set_row(row, 30)
+                    ws.set_row(row, 32)
                 row += 1
             if row - 1 > first:
                 ws.merge_range(first, 0, row - 1, 0, t['name'], f_teach_t)
