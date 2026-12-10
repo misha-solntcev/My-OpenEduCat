@@ -82,13 +82,23 @@ class WorkloadReport(models.TransientModel):
             key = '%s:%s' % (s.days_id.id, s.lesson_number)
             subj['cells'].setdefault(key, set()).add(
                 self._short_batch(s.batch_id.name))
+        # Порядок учителей — по типу предмета: sequence первого заявленного
+        # предмета из карточки преподавателя (m2m читается по _order
+        # op.subject = sequence, name, т.е. «первый предмет в карточке»).
+        # Внутри одного типа — по алфавиту; без заявленных предметов
+        # учитель уходит в конец списка.
+        for faculty in self.env['op.faculty'].browse(teachers.keys()):
+            subjects = faculty.faculty_subject_ids
+            teachers[faculty.id]['seq'] = (
+                subjects[0].sequence if subjects else 9999)
         teacher_list = []
         # Высоты строк по факту рендера wkhtmltopdf (замер по сетке PNG,
         # 100 dpi): строка = 0.65 + 4.95 мм * на число строк текста.
         # Название предмета переносится в колонке 60 мм (~30 символов на
         # строку при 9.5pt); совмещённые классы дают строки через \n.
         total_h = 11.2  # две строки шапки
-        for t in sorted(teachers.values(), key=lambda x: x['name']):
+        for t in sorted(teachers.values(),
+                        key=lambda x: (x['seq'], x['name'])):
             subjects = []
             for subj in sorted(t['subjects'].values(),
                                key=lambda x: x['name']):

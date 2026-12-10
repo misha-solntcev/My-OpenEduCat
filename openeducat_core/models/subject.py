@@ -5,6 +5,9 @@ class OpSubject(models.Model):
     _name = "op.subject"
     _inherit = "mail.thread"
     _description = "Subject"
+    # Порядок предметов везде (карточка учителя, дропдауны, отчёт
+    # «Нагрузка школы») — по настроенной последовательности.
+    _order = "sequence, name"
     sequence = fields.Integer('Sequence')
 
     name = fields.Char('Name', size=128, required=True)
