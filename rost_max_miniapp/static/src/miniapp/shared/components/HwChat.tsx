@@ -86,8 +86,11 @@ export const HwChat: React.FC<{
   const [feed, setFeed] = React.useState<HomeworkFeedItem[] | null>(null);
   const [error, setError] = React.useState(false);
   // Проп — начальное значение; сервер решает сам (родитель читать может,
-  // писать нет), его слово авторитетнее.
-  const [canPostS, setCanPostS] = React.useState(canPost);
+  // писать нет), его слово авторитетнее. can_post заранее неизвестен, поэтому
+  // композер НЕ рисуем, пока сервер не ответил: иначе родителю на кадр
+  // мигает поле ввода, которое тут же исчезает (ревью 2026-12).
+  const [canPostS, setCanPostS] = React.useState<boolean | null>(
+    canPost ? null : false);
   const [text, setText] = React.useState('');
   const [files, setFiles] = React.useState<File[]>([]);
   const [busy, setBusy] = React.useState(false);
@@ -123,7 +126,7 @@ export const HwChat: React.FC<{
 
   const send = async () => {
     const t = text.trim();
-    if (busy || (!t && files.length === 0)) return;
+    if (busy || canPostS !== true || (!t && files.length === 0)) return;
     setBusy(true);
     try {
       // await ВНУТРИ map: Promise.all по объектам с Promise-полем не ждёт
@@ -372,7 +375,7 @@ export const HwChat: React.FC<{
           )}
         </div>
       )}
-      {!canPostS && (
+      {canPostS === false && (
         <Caption style={{ color: 'var(--vkui--color_text_secondary)' }}>
           Писать в переписке могут только ученик и учитель
         </Caption>

@@ -115,8 +115,10 @@ export const HomeworkRowItem: React.FC<{
 
   const open = () => {
     setExpanded(prev => !prev);
-    setFiles([]);
-    setAnswer(h.state === 'none' || h.state === 'change' ? (h.answer || '') : '');
+    // Правка «на доработке» и выбранные файлы переживают сворачивание
+    // карточки: раньше клик вне поля стирал набранный ответ (ревью 2026-12).
+    setAnswer(prev => prev.trim() ? prev
+      : (h.state === 'none' || h.state === 'change' ? (h.answer || '') : ''));
   };
 
   const addFiles = (list: FileList | null) => {

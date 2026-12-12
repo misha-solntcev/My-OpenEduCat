@@ -28,7 +28,8 @@ interface UseLessonJournalReturn {
   setHomework: (homework: string) => void;
   setAnswerRequired: (value: boolean) => void;
   setAssignmentId: (id: number) => void;
-  saveAll: () => Promise<void>;
+  /** true — сохранено (или нечего сохранять), false — сбой сети. */
+  saveAll: () => Promise<boolean>;
   /** Переключаемые колонки журнала. ДЗ 1 / ДЗ 2 не переключаются: оценки за
    *  ДЗ ставятся в задании, а не в журнале (кнопка «Проверить ДЗ»). */
   toggleColumn: (key: 'grade_2' | 'note', value: boolean) => Promise<void>;
@@ -139,8 +140,8 @@ export function useLessonJournal(lessonId: number | null, onBack: () => void): U
     setLesson(prev => prev ? { ...prev, homework_assignment_id: id } : prev);
   };
 
-  const saveAll = async () => {
-    if (saving || !dirty) return;
+  const saveAll = async (): Promise<boolean> => {
+    if (saving || !dirty) return true;
     setSaving(true);
     try {
       const payload = students.map(s => {
@@ -177,8 +178,10 @@ export function useLessonJournal(lessonId: number | null, onBack: () => void): U
       // Перезачитываем: при первом сохранении ДЗ write() на sheet создаёт
       // op.assignment — без reload журнала не узнает его id (материалы).
       loadStudents();
+      return true;
     } catch {
       setError('Не удалось сохранить. Изменения сохранены локально, повторите позже.');
+      return false;
     } finally {
       setSaving(false);
     }
@@ -208,10 +211,13 @@ export function useLessonJournal(lessonId: number | null, onBack: () => void): U
     }
   };
 
+  // «Сохранить и выйти»: уход ТОЛЬКО при успешном сохранении — при сбое
+  // сети правки остаются в буфере, баннер закрывается, учитель остаётся
+  // в журнале (раньше уходил и терял изменения, ревью 2026-12).
   const exitSave = async () => {
     setShowExitBanner(false);
-    await saveAll();
-    onBack();
+    const ok = await saveAll();
+    if (ok) onBack();
   };
 
   const exitDiscard = () => {

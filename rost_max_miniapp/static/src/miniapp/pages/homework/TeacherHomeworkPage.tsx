@@ -149,7 +149,9 @@ const EditHomeworkCard: React.FC<{
         payload.topic = topic.trim();
       }
       if (dueDate !== (h.due || '').slice(0, 10)) {
-        payload.due = `${dueDate} 23:59:00`;
+        /* «23:59:00» по школьному времени (Europe/Moscow): сервер хранит
+           UTC, и наивная строка уехала бы на 3 часа вперёд. */
+        payload.due = `${dueDate} 20:59:00`;
       }
       if (answerRequired !== h.answer_required) {
         payload.answer_required = answerRequired;
@@ -358,8 +360,8 @@ const AssignmentDetail: React.FC<{
     }
   }, []);
 
-  const saveAll = async () => {
-    if (saving || !data || !dirty) return;
+  const saveAll = async (): Promise<boolean> => {
+    if (saving || !data || !dirty) return true;
     setSaving(true);
     try {
       // Шлём ВСЕ строки задания: у сдавших sub_id, у несдавших student_id —
@@ -380,13 +382,15 @@ const AssignmentDetail: React.FC<{
         `/rost_max/api/homework/${assignmentId}/save_marks`, { marks: payload });
       if (res.error) {
         addToast(res.error, 'error');
-        return;
+        return false;
       }
       // Перезачитываем: буфер совпадёт с сервером, dirty погаснет, счётчики
       // на карточке обновятся.
       await load();
+      return true;
     } catch {
       addToast('Не удалось сохранить. Изменения сохранены локально, повторите позже.', 'error');
+      return false;
     } finally {
       setSaving(false);
     }
@@ -401,10 +405,12 @@ const AssignmentDetail: React.FC<{
     }
   };
 
+  // «Сохранить и выйти»: уход только при успешном сохранении — при сбое
+  // сети буфер оценок остаётся (ревью 2026-12, как в журнале урока).
   const exitSave = async () => {
     setShowExitBanner(false);
-    await saveAll();
-    onBack();
+    const ok = await saveAll();
+    if (ok) onBack();
   };
 
   const exitDiscard = () => {
