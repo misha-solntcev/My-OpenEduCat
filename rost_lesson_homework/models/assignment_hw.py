@@ -69,6 +69,12 @@ class OpAssignment(models.Model):
         попытка «починить» через striptags() съедала куски текста вроде
         «<стр. 5-10>», которые читались как тег.
 
+        Переводы строк — НАСТОЯЩИЕ <br/> (Markup-строка, замена на
+        already-Markup): заменять PLAIN-строкой нельзя — markupsafe
+        экранирует вставку, и в БД остаётся «&lt;br/&gt;», который
+        html2plaintext возвращает литералом «<br/>» (15 заданий на test4,
+        ревью 2026-12).
+
         Возвращает True, если текст изменился.
         """
         self.ensure_one()
@@ -78,7 +84,7 @@ class OpAssignment(models.Model):
             return False
         self.name = text
         # Переводы строк сохраняем: ДЗ бывает многострочным.
-        safe = text.replace('\n', Markup('<br/>'))
+        safe = Markup(text).replace('\n', Markup('<br/>'))
         self.description = Markup('<p>%s</p>') % safe if text else False
         return True
 

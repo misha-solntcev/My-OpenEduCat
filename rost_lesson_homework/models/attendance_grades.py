@@ -348,15 +348,23 @@ class OpAssignmentSubLineHw(models.Model):
         средний балл строки обновлялся, агрегаты листа оставались старые.
         Именно так просел лист 9023 от 25.09: 5 ДЗ-оценок, статистика 0."""
         subs = super().create(vals_list)
-        subs._rost_recalc_attendance_stats()
+        if not self.env.context.get('hw_skip_stats_recalc'):
+            subs._rost_recalc_attendance_stats()
         return subs
 
     def write(self, vals):
         """При смене ДЗ-оценки пересчитываем средний балл журналов и
         статистику листа (grade_avg — store=True, путь через
-        homework_assignment_id живёт в этом же модуле)."""
+        homework_assignment_id живёт в этом же модуле).
+
+        hw_skip_stats_recalc — для пакетных записей (массовые действия ПК,
+        /review_bulk и /save_marks контроллера): они глушат пересчёт на
+        строку и зовут _rost_recalc_attendance_stats() ОДИН раз после
+        батча, иначе класс в 25 человек даёт 25 полных прогонов агрегатов
+        на один запрос (ревью 2026-12)."""
         res = super().write(vals)
-        if 'marks' in vals or 'marks_2' in vals or 'state' in vals:
+        if (not self.env.context.get('hw_skip_stats_recalc')
+                and ('marks' in vals or 'marks_2' in vals or 'state' in vals)):
             self._rost_recalc_attendance_stats()
         return res
 

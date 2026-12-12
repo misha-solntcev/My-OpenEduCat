@@ -98,12 +98,19 @@ class OpAssignmentSubLine(models.Model):
 
     @api.depends_context('id')
     def _compute_hw_chat_count(self):
+        """Один _read_group на весь recordset: search_count на строку
+        списка работ давал N запросов на страницу (ревью 2026-12).
+        Считаем только комментарии — notification-сообщения трекинга
+        state в счёт не идут."""
+        counts = {}
+        if self.ids:
+            grouped = self.env['mail.message'].sudo()._read_group(
+                [('model', '=', self._name), ('res_id', 'in', self.ids),
+                 ('message_type', '=', 'comment')],
+                groupby=['res_id'], aggregates=['__count'])
+            counts = dict(grouped)
         for rec in self:
-            rec.hw_chat_count = self.env['mail.message'].search_count([
-                ('model', '=', rec._name),
-                ('res_id', '=', rec.id),
-                ('message_type', '=', 'comment'),
-            ])
+            rec.hw_chat_count = counts.get(rec.id, 0)
 
     def _hw_bulk_allowed(self):
         return any(self.env.user.has_group(g) for g in BULK_GROUPS)
@@ -139,7 +146,10 @@ class OpAssignmentSubLine(models.Model):
         marks = self.env.context.get('hw_bulk_marks')
         if marks:
             vals['marks'] = marks
-        self.write(vals)
+        # Пересчёт агрегатов один на батч: глушим per-row вызов
+        # (см. hw_skip_stats_recalc в attendance_grades.py).
+        self.with_context(hw_skip_stats_recalc=True).write(vals)
+        self._rost_recalc_attendance_stats()
         # Комментарий — пузырь учителя в чате сдачи (та же лента, что в
         # миниаппе). sub_id -> state не пишет: только note дублируем.
         if note:

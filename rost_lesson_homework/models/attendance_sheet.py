@@ -344,9 +344,12 @@ class OpAttendanceSheet(models.Model):
                 # пересчитываем от момента выдачи.
                 'submission_date': sheet._next_lesson_datetime(),
                 # description — HTML-поле и required: заполняем сразу
-                # экранированным текстом, иначе создание упадёт на '&'.
-                'description': (Markup('<p>%s</p>')
-                                % hw.replace('\n', Markup('<br/>'))),
+                # экранированным текстом с НАСТОЯЩИМИ <br/> (Markup — как
+                # в hw_set_text: plain-строка с '\n' экранируется в
+                # «&lt;br/&gt;», см. ревью 2026-12). Ниже текст всё равно
+                # перезаписывается через hw_set_text — остаётся согласованно.
+                'description': Markup('<p>%s</p>') % Markup(hw).replace(
+                    '\n', Markup('<br/>')),
                 'batch_id': sheet.batch_id.id,
                 'state': 'draft',
                 'allocation_ids': [

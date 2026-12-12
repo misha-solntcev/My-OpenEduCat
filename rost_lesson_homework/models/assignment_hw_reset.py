@@ -69,7 +69,12 @@ class OpAssignmentHwReset(models.Model):
     # что будет удалено — для диалога подтверждения
     # ------------------------------------------------------------------
     def hw_reset_preview(self):
-        """Счётчики для подтверждения. Ничего не меняет."""
+        """Счётчики для подтверждения. Ничего не меняет.
+
+        Тот же guard, что у hw_reset_clear: preview по call_kw доступен
+        любому, у кого есть доступ к заданию, а счётчики сдач раскрывать
+        не хочется (ревью 2026-12)."""
+        self._hw_reset_admin_required()
         self.ensure_one()
         subs = self.assignment_sub_line
         graded = subs.filtered(lambda s: bool(s.marks))

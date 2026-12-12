@@ -1170,12 +1170,35 @@ class RostMaxTimetableController(http.Controller):
         if not isinstance(rows, list):
             return request.make_json_response({"error": "students должен быть массивом"}, status=400)
 
+        # Проверки ДО любых записей: Response не откатывает транзакцию,
+        # поэтому 400 в середине цикла оставил бы уже записанные строки
+        # (половина класса сохранена, UI показывает ошибку — ревью 2026-12).
+        has_assignment = bool(getattr(sheet, 'homework_assignment_id', False))
+        hw_keys = ('hw_grade_1', 'hw_grade_2')
+        if not has_assignment and any(hw_key in row for row in rows
+                                      for hw_key in hw_keys):
+            return request.make_json_response(
+                {"error": "Оценка за ДЗ: у урока нет задания"}, status=400)
+
+        # Отменённый урок закрыт для правок целиком. Проверка ДО цикла:
+        # раньше стояла после записи строк, и оценки всё же сохранялись
+        # (в ответе был success), пока тема/ДЗ отсекались.
+        if sheet.state == 'cancel':
+            return request.make_json_response(
+                {"error": "Урок отменён — правки недоступны"}, status=403)
+
+        # Пакет: одна запись на строку, пересчёт агрегатов журнала
+        # (grade_avg/листы/карточки) — один раз после батча через
+        # _rost_recalc_attendance_stats (см. hw_skip_stats_recalc).
+        Line = request.env['op.attendance.line'].sudo().with_context(
+            hw_skip_stats_recalc=True)
+        written_lines = Line.browse()
         written = 0
         for row in rows:
             sid = row.get('student_id')
             if not sid:
                 continue
-            line = request.env['op.attendance.line'].sudo().search([
+            line = Line.search([
                 ('attendance_id', '=', lesson_id),
                 ('student_id', '=', int(sid)),
             ], limit=1)
@@ -1197,16 +1220,11 @@ class RostMaxTimetableController(http.Controller):
                     except (ValueError, TypeError):
                         pass
             # Оценки за ДЗ: пишем в _ui — inverse кладёт значение в строку
-            # сдачи (sub.line.marks / marks_2). Писать некуда, если задания
-            # ещё нет (фронт ДЗ-колонки в этом случае отключает).
+            # сдачи (sub.line.marks / marks_2). Задание проверено до цикла.
             for hw_key, ui_field in (('hw_grade_1', 'hw_grade_1_ui'),
                                      ('hw_grade_2', 'hw_grade_2_ui')):
                 if hw_key not in row:
                     continue
-                if not getattr(sheet, 'homework_assignment_id', False):
-                    return request.make_json_response(
-                        {"error": "Оценка за ДЗ: у урока нет задания"},
-                        status=400)
                 hw_val = row[hw_key]
                 if hw_val in (None, ''):
                     vals[ui_field] = False
@@ -1228,10 +1246,13 @@ class RostMaxTimetableController(http.Controller):
 
             if vals:
                 line.write(vals)
+                written_lines |= line
                 written += 1
 
-        if sheet.state == 'cancel':
-            return request.make_json_response({"success": True, "written": written})
+        # Один пересчёт агрегатов журнала на весь батч (см. комментарий
+        # выше): ДЗ-оценки пишутся через _ui-inverse в строки сдачи, их
+        # per-row пересчёт заглушён.
+        written_lines._rost_recalc_attendance_stats()
 
         # Тема урока (Char 256) — top-level ключи, пишутся один раз на урок.
         sheet_vals = {}
@@ -1348,9 +1369,14 @@ class RostMaxTimetableController(http.Controller):
         """API: «Выдать» — публикация черновика ДЗ из журнала урока.
 
         Задание создаётся синком в state='draft' (ученики его не видят,
-        объявления в канале нет). Здесь оно выдаётся: считается срок
-        «до следующего урока», задание публикуется и один раз постится
-        в канал класса/предмета вместе с вложениями.
+        объявления в канале нет). Здесь оно выдаётся: срок «до следующего
+        урока» считается, задание публикуется и один раз постится в канал
+        класса/предмета вместе с вложениями.
+
+        Логика выдачи — ОДНА на веб и миниапп: op.assignment.hw_publish()
+        (rost_lesson_homework/models/assignment_hw_publish.py). Раньше
+        контроллер дублировал её строками, и копии разошлись бы при любой
+        правке правила срока или поста в канал.
 
         Права — те же, что у /save (_check_lesson_write_access).
         Идемпотентно: повторный вызов на publish/finish — 200 без
@@ -1392,35 +1418,16 @@ class RostMaxTimetableController(http.Controller):
             if not asg:
                 return request.make_json_response(
                     {"error": "Не удалось создать задание"}, status=409)
-        if asg.state in ('publish', 'finish'):
-            return request.make_json_response({
-                "success": True, "state": asg.state,
-                "submission_date": fields.Datetime.to_string(
-                    asg.submission_date) if asg.submission_date else None,
-            })
-        if asg.state == 'cancel':
-            return request.make_json_response(
-                {"error": "Задание отозвано — впишите текст заново"},
-                status=409)
         if sheet.state not in ('confirm', 'start', 'done'):
             return request.make_json_response(
                 {"error": "Урок ещё не утверждён"}, status=409)
 
-        # Срок пересчитываем ВСЕГДА, а не только при пустом: черновик мог
-        # провисеть несколько дней, и «следующий урок» от момента создания
-        # уже прошёл бы. issued_date при этом не трогаем — он остаётся
-        # датой создания черновика, иначе check_dates ругается на срок
-        # раньше даты выдачи у отложенных заданий.
-        asg.submission_date = sheet._next_lesson_datetime()
-        asg.act_publish()
-        # Объявление в канал — один раз, здесь, с вложениями (photo-only
-        # ДЗ без текста тоже сюда попадает).
-        if hasattr(type(sheet), '_hw_channel_announce'):
-            sheet._hw_channel_announce(
-                asg, 'created', attachments=asg.material_ids)
+        res = asg.hw_publish()
         return request.make_json_response({
-            "success": True,
-            "state": asg.state,
+            "success": bool(res.get('success')),
+            "state": res.get('state') or asg.state,
+            "posted": bool(res.get('posted')),
+            "recomputed": bool(res.get('recomputed')),
             "submission_date": fields.Datetime.to_string(
                 asg.submission_date) if asg.submission_date else None,
         })
@@ -1834,40 +1841,6 @@ class RostMaxTimetableController(http.Controller):
                         })
                 feed["journals_to_fill"] = to_fill
 
-            hw_domain = [('state', '=', 'publish')]
-            if role == 'teacher':
-                hw_domain.append(('faculty_id', '=', faculty.id))
-            my_asgs = request.env['op.assignment'].sudo().search(
-                hw_domain, order='submission_date asc')
-            # Та же четверть, что на вкладке «Задания» (см. выше home_q).
-            if home_term:
-                _numbers = self._hw_quarter_numbers(my_asgs, q_map)
-                my_asgs = my_asgs.filtered(
-                    lambda a, n=_numbers: n.get(a.id) == home_q)
-            # Счётчики сдач — поля на задании (assignment_hw_stats.py),
-            # единая формула с ПК-списком; раньше здесь были три read_group.
-            feed["my_homework"] = [{
-                "id": a.id,
-                "subject": a.subject_id.name if a.subject_id else "",
-                "batch": self._batch_short(a.batch_id.name) if a.batch_id else "",
-                "task": tools.html2plaintext(a.description) or a.name,
-                "due": str(a.submission_date) if a.submission_date else "",
-                "submitted": a.x_hw_submitted,
-                "total": a.x_hw_total,
-                # Есть ли что проверять (сдачи в submit — не принятые)
-                "to_review": a.x_hw_to_review,
-                # Принято (accept) — знаменатель прогресса проверки.
-                "accepted": a.x_hw_accepted,
-                "answer_required": a.answer_required,
-                # Только счётчик: сами файлы учитель открывает через
-                # GET /materials (свежие токены на каждый показ).
-                "materials_count": len(a._hw_material_payload()),
-                # Учитель для группировки в админ-ленте + подзаголовок
-                # шапки экрана задания (нужен и учителю — его имя на его же
-                # задании) — поэтому отдаём всегда.
-                "faculty": self._faculty_name(a.faculty_id),
-            } for a in my_asgs]
-
         # --- Учитель/админ: сводка ДЗ для табло на главной --------------
         # Полные списки и проверка — на вкладке «Задания»
         # (GET /api/teacher_homework); здесь только счётчики. Сегменты те же,
@@ -2017,6 +1990,8 @@ class RostMaxTimetableController(http.Controller):
         asgs = request.env['op.assignment'].sudo().search(
             domain, order='submission_date asc')
         # Журналы нужны дважды: для четверти задания и для темы урока.
+        # Один поиск на оба использования (раньше sheets искались дважды,
+        # второй перезаписывал переменную после фильтра).
         sheets = request.env['op.attendance.sheet'].sudo().search([
             ('homework_assignment_id', 'in', asgs.ids)])
         if quarter:
@@ -2028,16 +2003,12 @@ class RostMaxTimetableController(http.Controller):
             asgs = asgs.filtered(lambda a, n=numbers: n.get(a.id) == chosen_q)
             sheets = sheets.filtered(
                 lambda s: s.homework_assignment_id in asgs)
+        topic_map = {s.homework_assignment_id.id: s.lesson_topic for s in sheets}
         subs = request.env['op.assignment.sub.line'].sudo().search([
             ('assignment_id', 'in', asgs.ids),
             ('student_id', 'in', own_students.ids),
         ])
         sub_map = {s.assignment_id.id: s for s in subs}
-        # Тема урока живёт на журнале (lesson_topic) — ищем журналы по
-        # обратной связи homework_assignment_id одним батч-поиском.
-        sheets = request.env['op.attendance.sheet'].sudo().search([
-            ('homework_assignment_id', 'in', asgs.ids)])
-        topic_map = {s.homework_assignment_id.id: s.lesson_topic for s in sheets}
         # can_submit: ученик из allocation (родитель сдаёт false).
         hw_items = []
         for a in asgs:
@@ -2812,19 +2783,22 @@ class RostMaxTimetableController(http.Controller):
             if val is not None:
                 marks_vals[field] = val
 
-        SubLine = request.env['op.assignment.sub.line'].sudo()
+        SubLine = request.env['op.assignment.sub.line'].sudo().with_context(
+            hw_skip_stats_recalc=True)
         done = 0
         if clear:
-            for st in asg.allocation_ids:
-                sub = SubLine.search([
-                    ('assignment_id', '=', asg.id),
-                    ('student_id', '=', st.id),
-                ], limit=1)
-                if sub:
-                    sub.write({'marks': 0, 'marks_2': 0, 'teacher_note': False})
-                    done += 1
+            subs = SubLine.search([
+                ('assignment_id', '=', asg.id),
+                ('student_id', 'in', asg.allocation_ids.ids),
+            ])
+            if subs:
+                subs.write({'marks': 0, 'marks_2': 0, 'teacher_note': False})
+                done = len(subs)
+            # Один пересчёт агрегатов на весь батч (см. hw_skip_stats_recalc).
+            subs._rost_recalc_attendance_stats()
             return request.make_json_response({"success": True, "updated": done})
 
+        written_subs = SubLine.browse()
         for st in asg.allocation_ids:
             sub = SubLine.search([
                 ('assignment_id', '=', asg.id),
@@ -2838,11 +2812,14 @@ class RostMaxTimetableController(http.Controller):
                 vals['teacher_note'] = note
             if sub:
                 sub.write(vals)
+                written_subs |= sub
             else:
-                SubLine.create(dict(
+                written_subs |= SubLine.create(dict(
                     vals, assignment_id=asg.id, student_id=st.id,
                     submission_date=fields.Datetime.now()))
             done += 1
+        # Один пересчёт агрегатов на весь батч (см. hw_skip_stats_recalc).
+        written_subs._rost_recalc_attendance_stats()
         return request.make_json_response({"success": True, "updated": done})
 
     @http.route("/rost_max/api/homework/<int:assignment_id>/save_marks",
@@ -2886,7 +2863,8 @@ class RostMaxTimetableController(http.Controller):
             return request.make_json_response(
                 {"error": "marks должен быть списком"}, status=400)
 
-        SubLine = request.env['op.assignment.sub.line'].sudo()
+        SubLine = request.env['op.assignment.sub.line'].sudo().with_context(
+            hw_skip_stats_recalc=True)
         saved = 0
         # Разбор ДО любых записей: ошибка валидации не должна оставлять
         # полузаписанный класс.
@@ -2894,6 +2872,14 @@ class RostMaxTimetableController(http.Controller):
         creates = {}    # {student_id: vals} — оценки без сдачи
         for row in rows:
             sub_id = row.get('sub_id')
+            if sub_id not in (None, '', 0, False):
+                try:
+                    sub_id = int(sub_id)
+                except (TypeError, ValueError):
+                    return request.make_json_response(
+                        {"error": "Некорректный sub_id"}, status=400)
+            else:
+                sub_id = None
             # mark/mark_2 обязательны ключами: пустое значение = сброс (0.0),
             # как в _hw_parse_mark — иначе массовое сохранение стёрло бы
             # оценку, которую тапнули только у половины класса.
@@ -2944,6 +2930,7 @@ class RostMaxTimetableController(http.Controller):
         for sub in subs:
             sub.write(writes[sub.id])
             saved += 1
+        touched = subs.browse(())
         for student_id, vals in creates.items():
             sub = SubLine.search([
                 ('assignment_id', '=', asg.id),
@@ -2954,11 +2941,14 @@ class RostMaxTimetableController(http.Controller):
                 sub.write(vals)
             else:
                 # Приём без сдачи: дата сдачи = сейчас (как в /review_student).
-                SubLine.create(dict(
+                sub = SubLine.create(dict(
                     vals, state='accept',
                     assignment_id=asg.id, student_id=student_id,
                     submission_date=fields.Datetime.now()))
+            touched |= sub
             saved += 1
+        # Один пересчёт агрегатов на весь батч (см. hw_skip_stats_recalc).
+        (subs | touched)._rost_recalc_attendance_stats()
         return request.make_json_response({"success": True, "updated": saved})
 
     @http.route("/rost_max/api/teacher_homework", type="http",
@@ -3011,6 +3001,7 @@ class RostMaxTimetableController(http.Controller):
                 lambda s: s.homework_assignment_id in asgs)
         topic_map = {s.homework_assignment_id.id: s.lesson_topic
                      for s in hw_sheets}
+        sheet_map = {s.homework_assignment_id.id: s.id for s in hw_sheets}
         return request.make_json_response({"homework": [{
             "id": a.id,
             "state": a.state,
@@ -3030,12 +3021,17 @@ class RostMaxTimetableController(http.Controller):
             "to_review": a.x_hw_to_review,
             "accepted": a.x_hw_accepted,
             "answer_required": a.answer_required,
-            "materials_count": len(a._hw_material_payload()),
+            # Счётчик материалов — по rel-таблице. _hw_material_payload()
+            # здесь НЕ годится: на каждый материал создаётся токен
+            # hw.attachment.token, то есть записи на чтение при каждом
+            # открытии вкладки (сами файлы учитель открывает через
+            # GET /materials, где токены создаются по делу).
+            "materials_count": len(a.material_ids),
             # Источник в журнале (для правки текста через синк); бывает
             # не у всех заданий (созданных вне журнала) — тогда правка
-            # текста из вкладки недоступна.
-            "sheet_id": request.env['op.attendance.sheet'].sudo().search([
-                ('homework_assignment_id', '=', a.id)], limit=1).id or None,
+            # текста из вкладки недоступна. Из уже загруженной пачки
+            # hw_sheets: раньше здесь был search на каждое задание.
+            "sheet_id": sheet_map.get(a.id),
             # Админ: имя преподавателя (чей журнал породил задание).
             "faculty": self._faculty_name(a.faculty_id),
         } for a in asgs],
@@ -3099,10 +3095,6 @@ class RostMaxTimetableController(http.Controller):
         # Сначала валидация всего запроса: ответ 400/409 не откатывает write.
         sheet_vals = {}
         assignment_vals = {}
-        # Менялся ли текст ДЗ в этом запросе. По нему обновляем объявление
-        # в канале: переписывать пост ради правки срока или флага ответа
-        # смысла нет.
-        text_changed = False
         # Лист ищем ОДИН раз на весь запрос — и тема, и текст относятся к
         # журналу урока.
         sheet = request.env['op.attendance.sheet'].sudo().search(
@@ -3137,7 +3129,6 @@ class RostMaxTimetableController(http.Controller):
                         {"error": "Журнал урока не активен — правка недоступна"},
                         status=409)
                 sheet_vals['lesson_homework'] = task
-                text_changed = True
             else:
                 # Задание создано на ПК (родной модуль OpenEduCat), журнала
                 # урока нет — пишем прямо в задание. Запись идёт через
@@ -3147,7 +3138,7 @@ class RostMaxTimetableController(http.Controller):
                 # разошёлся бы с методом модели (уже разошёлся: striptags
                 # съедал куски вида «<стр. 5-10>»).
                 if hasattr(asg, 'hw_set_text'):
-                    text_changed = asg.hw_set_text(task)
+                    asg.hw_set_text(task)
                 else:
                     # rost_lesson_homework не установлен — пишем как есть.
                     asg.grading_assignment_id.name = task
@@ -3177,17 +3168,14 @@ class RostMaxTimetableController(http.Controller):
         # Все проверки завершены; ошибки ORM откатят транзакцию запроса.
         if assignment_vals:
             asg.write(assignment_vals)
-        if text_changed and asg.state in ('publish', 'finish') and sheet:
-            # Задание выдано — учитель поправил текст в карточке ДЗ.
-            # Объявление в канале теперь обновляется по ссылке из задания
-            # (hw_channel_message_id), а не ищется заново по тексту.
-            # Раньше здесь ничего не было: пост оставался со старым
-            # текстом, и это расходилось с тем, что видит ученик в миниаппе.
-            if hasattr(asg, 'hw_update_channel_post'):
-                asg.hw_update_channel_post(sheet)
         if sheet_vals:
             sheet.write(sheet_vals)
-
+        # Пост в канале перезаписывает СИНК листа (write lesson_homework
+        # -> _homework_sync -> _hw_channel_announce('edited')). Раньше
+        # здесь был ручной hw_update_channel_post ДО sheet.write: пост
+        # перезаписывался старым текстом, затем синк — новым (ревью 2026-12).
+        # Заданиям без листа синка нет, но там и канала нет: объявления
+        # постятся только из журнала.
         return request.make_json_response({"success": True})
 
     @http.route("/rost_max/api/homework/<int:assignment_id>/finish",

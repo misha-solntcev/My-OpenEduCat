@@ -112,14 +112,23 @@ class OpAssignmentPublish(models.Model):
         }
 
     def action_hw_publish(self):
-        """Кнопка «Выдать» в ПК-форме задания."""
+        """Кнопка «Выдать» в ПК-форме задания.
+
+        Тот же hw_publish, что у кнопки журнала: канал класса мог не
+        найтись — тогда объявление не ушло, и молчаливый «Задание выдано»
+        учителю врал (журнальная кнопка это уже различала, ревью 2026-12).
+        """
         result = self.hw_publish()
+        posted = bool(result.get('posted'))
         return {
             'type': 'ir.actions.client',
             'tag': 'display_notification',
             'params': {
-                'type': 'success',
-                'message': _('Задание выдано'),
+                'type': 'success' if posted else 'warning',
+                'message': ('Задание выдано, объявление отправлено в канал'
+                            if posted else
+                            'Задание выдано, но канал класса не найден — '
+                            'объявление не отправлено'),
                 'details': _('Срок сдачи: %s') % (
                     self.submission_date.strftime('%d.%m.%Y %H:%M')
                     if self.submission_date else '—'),

@@ -96,7 +96,13 @@ class OpAssignmentSubLine(models.Model):
         domain=[('res_model', '=', 'op.assignment.sub.line')])
 
     def _hw_store_attachments(self, files):
-        """files: [{filename, mimetype, b64}] — заменить вложения сдачи."""
+        """files: [{filename, mimetype, b64}] — заменить вложения сдачи.
+
+        Вложения, ПРИВЯЗАННЫЕ К СООБЩЕНИЯМ ЧАТА, не удаляются: пересдача
+        после «на доработку» сносит старые файлы, но прежние пузыри чата
+        продолжают на них ссылаться (attachment_ids сообщения) — без этой
+        оговорки превью в ленте становятся битыми (ревью 2026-12). Физически
+        удаляются только «висячие» файлы, до которых чат не дотянулся."""
         self.ensure_one()
         Att = self.env['ir.attachment'].sudo()
         old = Att.search([
@@ -104,7 +110,13 @@ class OpAssignmentSubLine(models.Model):
             ('res_id', '=', self.id),
             ('res_field', '=', 'hw_attachment'),
         ])
-        old.unlink()
+        linked = Att.search([
+            ('res_model', '=', self._name),
+            ('res_id', '=', self.id),
+            ('res_field', '=', False),
+        ])
+        keep = set(linked.ids)
+        old.exists().filtered(lambda a: a.id not in keep).unlink()
         for f in files or []:
             Att.create({
                 'name': f.get('filename') or 'attachment',
