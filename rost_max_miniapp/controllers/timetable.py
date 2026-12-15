@@ -341,7 +341,19 @@ def _hw_post_chat(sub, text, clean_files=None, attachment_ids=None):
         }).id)
     if not body and not att_ids:
         return
-    sub.sudo().with_context(mail_create_nosubscribe=True).message_post(
+    # Подписка на сдачу: без неё message_post никого не уведомляет
+    # (mail_create_nosubscribe стоял с самого начала), и ученик «не
+    # получал» ответ учителя — узнавал, только сам открыв чат
+    # (кейс 2026-12-15). Подписываем ученика-владельца и автора задания;
+    # автор сообщения приходит сам через message_post.
+    followers = sub.sudo().message_follower_ids.mapped('partner_id')
+    to_subscribe = sub.student_id.partner_id
+    if sub.assignment_id.faculty_id.partner_id:
+        to_subscribe |= sub.assignment_id.faculty_id.partner_id
+    missing = to_subscribe - followers
+    if missing:
+        sub.sudo().message_subscribe(partner_ids=missing.ids)
+    sub.sudo().message_post(
         body=body,
         message_type='comment',
         subtype_xmlid='mail.mt_comment',
@@ -1187,12 +1199,15 @@ class RostMaxTimetableController(http.Controller):
             return request.make_json_response(
                 {"error": "Урок отменён — правки недоступны"}, status=403)
 
-        # Пакет: одна запись на строку, пересчёт агрегатов журнала
-        # (grade_avg/листы/карточки) — один раз после батча через
-        # _rost_recalc_attendance_stats (см. hw_skip_stats_recalc).
+        # Пакет: одна запись на строку. ДЗ-оценки через _ui-inverse пишутся
+        # в sub.line — их пересчёт агрегатов заглушается на время батча
+        # (контекст дотекёт в sub.write через inverse), после цикла один
+        # прогон по затронутым строкам сдачи (hw_skip_stats_recalc,
+        # 2026-12-15: класс в 25 человек не должен давать 25 прогонов
+        # агрегатов; сама попытка звать метод на attendance.line была
+        # некорректной — он живёт на sub.line).
         Line = request.env['op.attendance.line'].sudo().with_context(
             hw_skip_stats_recalc=True)
-        written_lines = Line.browse()
         written = 0
         for row in rows:
             sid = row.get('student_id')
@@ -1246,13 +1261,18 @@ class RostMaxTimetableController(http.Controller):
 
             if vals:
                 line.write(vals)
-                written_lines |= line
                 written += 1
 
-        # Один пересчёт агрегатов журнала на весь батч (см. комментарий
-        # выше): ДЗ-оценки пишутся через _ui-inverse в строки сдачи, их
-        # per-row пересчёт заглушён.
-        written_lines._rost_recalc_attendance_stats()
+        # Один пересчёт агрегатов журнала на батч: строки сдачи, тронутые
+        # ДЗ-оценками через _ui-inverse, ищем по заданиям уроков, на которых
+        # писали (учеников берём из тех же строк журнала).
+        if sheet.homework_assignment_id and rows:
+            touched_subs = request.env['op.assignment.sub.line'].sudo().search([
+                ('assignment_id', '=', sheet.homework_assignment_id.id),
+                ('student_id', 'in',
+                 [int(r['student_id']) for r in rows if r.get('student_id')]),
+            ])
+            touched_subs._rost_recalc_attendance_stats()
 
         # Тема урока (Char 256) — top-level ключи, пишутся один раз на урок.
         sheet_vals = {}
