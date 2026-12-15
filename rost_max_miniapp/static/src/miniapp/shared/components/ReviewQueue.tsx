@@ -19,7 +19,7 @@ import {
   Icon24ChevronRight,
 } from '@vkontakte/icons';
 import { JournalButton } from '@/shared/components/JournalButton';
-import { HwChat } from '@/shared/components/HwChat';
+import { HwChat, HwChatHandle } from '@/shared/components/HwChat';
 import { fmtSubmitted } from '@/shared/lib/datetime';
 import type { HomeworkSubmissionsResponse, HomeworkSubmissionStudent } from '@/shared/lib/types';
 
@@ -62,6 +62,11 @@ interface ReviewQueueProps {
 export const ReviewQueue: React.FC<ReviewQueueProps> = ({
   submission, marks, marks2, onMarkChange, onReview,
 }) => {
+  // Черновики комментариев по сдачам: переживают remount строки при
+  // accept/change (строка переезжает между сегментами) и перезагрузку
+  // данных. Ключ — sub_id (кейс «хорошая работа», 2026-12-15).
+  const drafts = React.useMemo(() => new Map<number, string>(), []);
+  const chatRef = React.useRef<HwChatHandle | null>(null);
   const { students } = submission;
   const [seg, setSeg] = React.useState<SegKey>('submit');
   const [busyId, setBusyId] = React.useState<number | null>(null);
@@ -89,6 +94,13 @@ export const ReviewQueue: React.FC<ReviewQueueProps> = ({
 
   const review = async (s: HomeworkSubmissionStudent, action: 'accept' | 'change') => {
     setBusyId(s.student_id);
+    // Набранный в чате, но не отправленный комментарий уходит СНАЧАЛА:
+    // после accept строка переезжает в другой сегмент, HwChat remount-ится,
+    // и черновик без этой отправки пропадал бы (кейс «хорошая работа»,
+    // 2026-12-15). Раскрытой может быть только одна строка — ref валиден.
+    if (expanded === s.student_id) {
+      await chatRef.current?.sendNow();
+    }
     // Оценка — кнопкой журнала (цикл — → 5 → 4 → 3 → 2 → —), только при «Принять».
     const mark = action === 'accept' ? (marks[s.student_id] ?? null) : null;
     const mark2 = action === 'accept' ? (marks2[s.student_id] ?? null) : null;
@@ -246,7 +258,8 @@ export const ReviewQueue: React.FC<ReviewQueueProps> = ({
                   padding: '10px 12px',
                   background: 'var(--vkui--color_background_secondary)',
                 }}>
-                  <HwChat subId={s.sub_id} canPost />
+                  <HwChat subId={s.sub_id} canPost
+                          ref={chatRef} draftStore={drafts} />
                   <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center' }}>
                     {/* Комментарий учителя (легаси-поле teacher_note) —
                         стирается только явной кнопкой: пустой teacher_note

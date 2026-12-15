@@ -75,6 +75,16 @@ type FeedMsg = {
   time: Date | null;
 };
 
+export type HwChatDraftStore = Map<number, string>;
+
+export interface HwChatHandle {
+  /** Отправить текущий текст (и файлы) немедленно. Ничего не делает,
+   *  если текст и файлы пусты или can_post не подтверждён сервером.
+   *  Возвращает true, если отправка начата (не факт, что успешна —
+   *  ошибки видны в самом чате). */
+  sendNow: () => Promise<boolean>;
+}
+
 export const HwChat: React.FC<{
   subId: number;
   /** Тап по карточке-родителю может гонять expand — глушим клики. */
@@ -82,17 +92,37 @@ export const HwChat: React.FC<{
   /** aria-label поля ввода. */
   ariaLabel?: string;
   placeholder?: string;
-}> = ({ subId, canPost, ariaLabel = 'Сообщение', placeholder = 'Сообщение…' }) => {
+  /** Внешнее хранилище черновиков по subId (Map). Без него текст живёт
+   *  только в локальном state и теряется при remount строки очереди
+   *  (кейс «хорошая работа», 2026-12-15: accept переставил строку в
+   *  другой сегмент — набранный комментарий исчез). Черновик остаётся
+   *  в store и после успешной отправки чистится отсюда же. */
+  draftStore?: HwChatDraftStore;
+  /** Императивный доступ для родителя (sendNow перед «Принять»). */
+  ref?: React.Ref<HwChatHandle>;
+}> = ({ subId, canPost, ariaLabel = 'Сообщение', placeholder = 'Сообщение…', draftStore, ref }) => {
   const [feed, setFeed] = React.useState<HomeworkFeedItem[] | null>(null);
   const [error, setError] = React.useState(false);
+  const [text, setText] = React.useState(() => draftStore?.get(subId) ?? '');
   // Проп — начальное значение; сервер решает сам (родитель читать может,
   // писать нет), его слово авторитетнее. can_post заранее неизвестен, поэтому
   // композер НЕ рисуем, пока сервер не ответил: иначе родителю на кадр
   // мигает поле ввода, которое тут же исчезает (ревью 2026-12).
   const [canPostS, setCanPostS] = React.useState<boolean | null>(
     canPost ? null : false);
-  const [text, setText] = React.useState('');
   const [files, setFiles] = React.useState<File[]>([]);
+
+  // Черновик наружу: каждое изменение — в store (даже без draftStore,
+  // затирать чужой Map нельзя). При смене subId (переиспользование
+  // компонента) подтягиваем черновик новой сдачи.
+  const setTextEx = (v: string) => {
+    setText(v);
+    draftStore?.set(subId, v);
+  };
+  React.useEffect(() => {
+    setText(draftStore?.get(subId) ?? '');
+    setFiles([]);
+  }, [subId, draftStore]);
   const [busy, setBusy] = React.useState(false);
   const [viewer, setViewer] = React.useState<{ url: string; name: string } | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -124,9 +154,9 @@ export const HwChat: React.FC<{
     if (el && feed && feed.length) el.scrollTop = el.scrollHeight;
   }, [feed]);
 
-  const send = async () => {
+  const send = async (): Promise<boolean> => {
     const t = text.trim();
-    if (busy || canPostS !== true || (!t && files.length === 0)) return;
+    if (busy || canPostS !== true || (!t && files.length === 0)) return false;
     setBusy(true);
     try {
       // await ВНУТРИ map: Promise.all по объектам с Promise-полем не ждёт
@@ -142,16 +172,25 @@ export const HwChat: React.FC<{
         { text: t, files: payload });
       if (res.error) {
         setError(true);
+        return false;
       } else {
         setText('');
+        draftStore?.delete(subId);
         setFiles([]);
         setFeed(res.feed || []);
+        return true;
       }
     } catch {
       setError(true);
+      return false;
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   };
+
+  // Императивный доступ: родитель (очередь проверки) отправляет
+  // набранный, но не отправленный комментарий перед «Принять».
+  React.useImperativeHandle(ref, () => ({ sendNow: send }), [send, draftStore]);
 
   const attachProps: AttachProps = {
     disabled: busy,
@@ -349,7 +388,7 @@ export const HwChat: React.FC<{
           />
           <AttachField
             value={text}
-            onChange={setText}
+            onChange={setTextEx}
             placeholder={placeholder}
             ariaLabel={ariaLabel}
             attachProps={attachProps}

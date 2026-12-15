@@ -10,7 +10,7 @@ import { Caption, Div, Button, Card as VkCard, Text, Box, Flex } from '@vkontakt
 import { Icon28ClockOutline, Icon16Cancel } from '@vkontakte/icons';
 import { SubjectAvatar } from './SubjectIcon';
 import { MaterialsEditor } from '@/shared/components/MaterialsEditor';
-import { HwChat } from '@/shared/components/HwChat';
+import { HwChat, HwChatDraftStore } from '@/shared/components/HwChat';
 import { AttachField, HW_MAX_HEIGHT } from '@/shared/components/AttachField';
 import { fileToBase64 } from '@/shared/lib/api';
 import { gradeTone } from './JournalButton';
@@ -91,7 +91,10 @@ export const HomeworkRowItem: React.FC<{
   /** Глубокий вход (тап по строке ДЗ в «Оценках»): карточка раскрыта
    *  сразу. Один раз при монтировании — дальше обычный тап-режим. */
   autoExpand?: boolean;
-}> = ({ h, canSubmit, onSubmit, onUpdated, autoExpand = false }) => {
+  /** Черновики чата (Map по sub_id) — общие на весь список, чтобы текст
+   *  переживал сворачивание карточки и remount. */
+  chatDrafts?: HwChatDraftStore;
+}> = ({ h, canSubmit, onSubmit, onUpdated, autoExpand = false, chatDrafts }) => {
   const [expanded, setExpanded] = React.useState(autoExpand);
   const [answer, setAnswer] = React.useState('');
   const [files, setFiles] = React.useState<File[]>([]);
@@ -269,7 +272,7 @@ export const HomeworkRowItem: React.FC<{
                 попадает в чат бэкендом. */}
             {h.sub_id !== null && (
               <div style={{ marginTop: 8 }}>
-                <HwChat subId={h.sub_id} canPost />
+                <HwChat subId={h.sub_id} canPost draftStore={chatDrafts} />
               </div>
             )}
 
@@ -426,7 +429,11 @@ export const HomeworkCardList: React.FC<{
   /** id задания, которое нужно показать раскрытым (глубокий вход из
    *  «Оценок»: тап по строке ДЗ). undefined — обычное поведение. */
   autoExpandId?: number | null;
-}> = ({ items, title, afterTitle, canSubmit, onSubmit, onUpdated, max, autoExpandId }) => (
+}> = ({ items, title, afterTitle, canSubmit, onSubmit, onUpdated, max, autoExpandId }) => {
+  // Черновики переписки по сдачам: один Map на список — текст в чате
+  // переживает сворачивание/раскрытие карточки и перезагрузку ленты.
+  const chatDrafts = React.useMemo(() => new Map<number, string>(), []);
+  return (
   <div style={{ margin: '0 8px 8px' }}>
     {(title != null || afterTitle != null) && (
       <div style={{
@@ -449,6 +456,7 @@ export const HomeworkCardList: React.FC<{
             onSubmit={onSubmit}
             onUpdated={onUpdated}
             autoExpand={autoExpandId === h.id}
+            chatDrafts={chatDrafts}
           />
         ))}
         {max != null && items.length > max && (
@@ -461,4 +469,5 @@ export const HomeworkCardList: React.FC<{
       </>
     )}
   </div>
-);
+  );
+};
