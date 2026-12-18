@@ -88,12 +88,20 @@ class OpAssignmentSubLine(models.Model):
     # note хранит ответ ученика (миниапп пишет его при сдаче).
     teacher_note = fields.Text('Комментарий учителя')
 
-    # Вложения сдачи (фото/файл из миниаппа). ir.attachment c res_field:
-    # доступ через /web/content по id + токен не раскрывает прочие
-    # вложения; выдача миниаппу — подписанные ссылки в /submissions.
+    # Вложения сдачи (фото/файл из миниаппа). Обычные ir.attachment
+    # (res_field=False): res_field без настоящего бинарного поля Odoo 18
+    # ломает чтение вложений не-системным пользователям (KeyError
+    # 'hw_attachment' в ir.attachment._search/check) — превью и открытие
+    # фото в Chatter падали. Текущий набор файлов сдачи — Many2many, как
+    # material_ids у задания; выдача миниаппу — подписанные ссылки
+    # /submissions.
     attachment_ids = fields.One2many(
-        'ir.attachment', 'res_id', string='Вложения сдачи',
+        'ir.attachment', 'res_id', string='Все вложения сдачи',
         domain=[('res_model', '=', 'op.assignment.sub.line')])
+
+    hw_attachment_ids = fields.Many2many(
+        'ir.attachment', 'rost_hw_submission_attachment_rel',
+        'sub_line_id', 'attachment_id', string='Вложения сдачи')
 
     def _hw_store_attachments(self, files):
         """files: [{filename, mimetype, b64}] — заменить вложения сдачи.
@@ -105,25 +113,20 @@ class OpAssignmentSubLine(models.Model):
         удаляются только «висячие» файлы, до которых чат не дотянулся."""
         self.ensure_one()
         Att = self.env['ir.attachment'].sudo()
-        old = Att.search([
-            ('res_model', '=', self._name),
-            ('res_id', '=', self.id),
-            ('res_field', '=', 'hw_attachment'),
-        ])
-        linked = Att.search([
-            ('res_model', '=', self._name),
-            ('res_id', '=', self.id),
-            ('res_field', '=', False),
-        ])
-        keep = set(linked.ids)
-        old.exists().filtered(lambda a: a.id not in keep).unlink()
+        old = self.hw_attachment_ids
+        new = Att.browse()
         for f in files or []:
-            Att.create({
+            new |= Att.create({
                 'name': f.get('filename') or 'attachment',
                 'mimetype': f.get('mimetype') or 'application/octet-stream',
                 'datas': f.get('b64') or '',
                 'res_model': self._name,
                 'res_id': self.id,
-                'res_field': 'hw_attachment',
                 'public': False,
             })
+        self.sudo().hw_attachment_ids = [(6, 0, new.ids)]
+        if old:
+            linked = self.env['mail.message'].sudo().search([
+                ('attachment_ids', 'in', old.ids),
+            ]).attachment_ids
+            (old - linked).exists().unlink()

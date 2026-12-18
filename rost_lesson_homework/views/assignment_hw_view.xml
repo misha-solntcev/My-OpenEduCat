@@ -251,7 +251,8 @@
                         <field name="teacher_note"
                                string="Комментарий учителя"/>
                         <field name="note" string="Мой ответ"/>
-                        <field name="attachment_ids" widget="many2many_binary"
+                        <field name="hw_attachment_ids"
+                               widget="many2many_binary"
                                string="Мои вложения" readonly="1"
                                options="{'accepted_file_extensions': '.png,.jpg,.jpeg,.webp,.gif,.pdf'}"/>
                     </list>

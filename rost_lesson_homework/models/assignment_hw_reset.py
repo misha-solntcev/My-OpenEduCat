@@ -108,9 +108,9 @@ class OpAssignmentHwReset(models.Model):
         before = self.hw_reset_preview()
         subs = self.assignment_sub_line
 
-        # Вложения сдачи удаляем до сдач: они висят на ir.attachment с
-        # res_field, и после unlink сдачи осиротеют. unlink у вложений
-        # штатный, ограничений на удаление нет.
+        # Вложения сдачи удаляем до сдач: иначе после unlink сдачи
+        # вложения осиротеют. unlink у вложений штатный, ограничений
+        # на удаление нет.
         if subs.mapped('attachment_ids'):
             subs.mapped('attachment_ids').unlink()
 

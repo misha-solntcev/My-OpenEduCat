@@ -318,8 +318,8 @@ def _hw_post_chat(sub, text, clean_files=None, attachment_ids=None):
     message_post сам, по request.env.user — sudo() его не подменяет).
 
     clean_files — выход _clean_hw_files; вложения создаются как обычные
-    ir.attachment на строке сдачи (без res_field, поэтому в домен
-    hw_attachment сдач они не попадают) и вешаются на сообщение.
+    ir.attachment на строке сдачи (res_field=False, в hw_attachment_ids
+    сдачи не попадают) и вешаются на сообщение.
     attachment_ids — готовые вложения, которые линкуем к сообщению
     (например файлы сдачи при /submit: Chatter на ПК и лента миниаппа
     показывают их превьюшками).
@@ -2241,13 +2241,8 @@ class RostMaxTimetableController(http.Controller):
         # показывают их настоящими превью (many2many_binary умеет только
         # иконку mime-типа).
         if answer or clean_files:
-            hw_atts = request.env['ir.attachment'].sudo().search([
-                ('res_model', '=', sub._name),
-                ('res_id', '=', sub.id),
-                ('res_field', '=', 'hw_attachment'),
-            ], order='id asc')
             _hw_post_chat(sub, answer,
-                          attachment_ids=hw_atts.ids)
+                          attachment_ids=sub.hw_attachment_ids.ids)
 
         return request.make_json_response({"success": True})
 
@@ -2444,12 +2439,7 @@ class RostMaxTimetableController(http.Controller):
             # токена в таблице; токен живёт 24 часа.
             attachments = []
             if sub:
-                atts = request.env['ir.attachment'].sudo().search([
-                    ('res_model', '=', 'op.assignment.sub.line'),
-                    ('res_id', '=', sub.id),
-                    ('res_field', '=', 'hw_attachment'),
-                ], order='id asc')
-                for att in atts:
+                for att in sub.hw_attachment_ids.sorted('id'):
                     token = request.env['hw.attachment.token'].sudo().create({
                         'attachment_id': att.id,
                     })
