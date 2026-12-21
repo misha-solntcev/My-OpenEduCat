@@ -76,6 +76,21 @@
         <field name="domain_force">[('id', 'in', company_ids)]</field>
     </record>
 
+    <!-- Нейтрализация для системных админов (base.group_system). Правило
+         student_users_access_restriction выше режет res.users до своей записи,
+         но «Родитель» имплисит «Ученика» — и завуч/админ с группой «Родитель»
+         (кейс 2026-12-21: uid 118) терял список пользователей в Настройках.
+         Групповые правила одной модели OR-ятся: пустой домен «пустышки»
+         перекрывает student-ограничение. Прецедент: back_office_all_partners_rule.
+         Умысленно только group_system (Полный доступ), не erp_manager: «Права
+         доступа» выдают и завучам-совместителям без права видеть чужие аккаунты. -->
+    <record model="ir.rule" id="system_admin_users_all">
+        <field name="name">System Admins: All Users</field>
+        <field name="model_id" ref="base.model_res_users"/>
+        <field name="groups" eval="[(4, ref('base.group_system'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+
     <!-- Ученик видит только свои оценки (op.subject.grades, модель из openeducat_attendance).
          Без этого правила видны оценки ВСЕЙ школы. -->
     <record model="ir.rule" id="student_own_grades_rule">
