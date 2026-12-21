@@ -88,15 +88,21 @@
          уроков (итоговая четвертная и оценки за урок ставятся именно там).
          Домен [(1,'=',1)] OR-ится с учительским [faculty_id.user_id = user.id]
          — завучу это расширяет, учителю ничего не меняет.
-         perm_read=False: чтение не сужается (правило учителя тоже только
-         на write). create/unlink закрыты — карточки создаёт система. -->
+         perm_read=True (с 2026-12-21, было False): «Родитель» имплисит
+         «Ученика», а студенческие read-правила (Students: No Attendance
+         Sheets, [(0,'=',1)]) сужают завучу чтение до нуля — она не могла
+         даже открыть журнал урока (кейс uid 118). Правило группы с
+         perm_read=True OR-ится поверх студенческого и восстанавливает
+         полный доступ. Учителей не задевает: группы не пересекаются
+         (deputy не выдаётся учителям автоматически). create/unlink
+         закрыты — карточки создаёт система. -->
     <record model="ir.rule" id="deputy_subject_grades_write_rule">
         <field name="name">Завуч: правит оценки всех предметов</field>
         <field name="model_id" ref="model_op_subject_grades"/>
         <field name="groups"
                eval="[(4, ref('openeducat_core.group_op_deputy_admin'))]"/>
         <field name="domain_force">[(1, '=', 1)]</field>
-        <field name="perm_read" eval="False"/>
+        <field name="perm_read" eval="True"/>
         <field name="perm_write" eval="True"/>
         <field name="perm_create" eval="False"/>
         <field name="perm_unlink" eval="False"/>
@@ -108,7 +114,7 @@
         <field name="groups"
                eval="[(4, ref('openeducat_core.group_op_deputy_admin'))]"/>
         <field name="domain_force">[(1, '=', 1)]</field>
-        <field name="perm_read" eval="False"/>
+        <field name="perm_read" eval="True"/>
         <field name="perm_write" eval="True"/>
         <field name="perm_create" eval="False"/>
         <field name="perm_unlink" eval="False"/>
@@ -120,7 +126,7 @@
         <field name="groups"
                eval="[(4, ref('openeducat_core.group_op_deputy_admin'))]"/>
         <field name="domain_force">[(1, '=', 1)]</field>
-        <field name="perm_read" eval="False"/>
+        <field name="perm_read" eval="True"/>
         <field name="perm_write" eval="True"/>
         <field name="perm_create" eval="False"/>
         <field name="perm_unlink" eval="False"/>
