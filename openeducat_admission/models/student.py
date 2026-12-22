@@ -22,6 +22,10 @@ class OpStudent(models.Model):
     snils = fields.Char(
         'СНИЛС', size=32, help='Номер СНИЛС: «123-456-789 00».')
     inn = fields.Char('ИНН', size=16)
+    birth_cert = fields.Char(
+        'Свидетельство о рождении', size=64,
+        help='Серия/номер свидетельства о рождении — как в документе.')
+    birth_cert_date = fields.Date('Дата выдачи свидетельства')
 
     rost_no_email_alert = fields.Boolean(
         'Старшие классы без email (предупреждение)',

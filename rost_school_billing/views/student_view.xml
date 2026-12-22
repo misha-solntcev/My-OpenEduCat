@@ -24,6 +24,8 @@
             <xpath expr="//page[@name='personal_information']//field[@name='email']" position="after">
                 <field name="snils"/>
                 <field name="inn"/>
+                <field name="birth_cert"/>
+                <field name="birth_cert_date"/>
             </xpath>
         </field>
     </record>
