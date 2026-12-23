@@ -56,6 +56,51 @@ class ContractContract(models.Model):
                 raise UserError(_(
                     'Договор с номером «%s» уже существует.') % rec.doc_number)
 
+    def _rost_linked_moves(self):
+        """Счета, порождённые этой подпиской (по строкам и origin)."""
+        self.ensure_one()
+        moves = self.env['account.move']
+        line_ids = self.contract_line_ids.ids
+        if line_ids:
+            moves |= self.env['account.move'].search([
+                ('line_ids.contract_line_id', 'in', line_ids),
+                ('move_type', '=', 'out_invoice'),
+            ])
+        if self.name:
+            moves |= self.env['account.move'].search([
+                ('move_type', '=', 'out_invoice'),
+                ('invoice_origin', '=', self.name),
+                ('partner_id', '=', self.partner_id.id),
+            ])
+        return moves
+
+    def unlink(self):
+        """Не оставлять «хвосты» при удалении подписки.
+
+        Черновики/отменённые счета и вложения подписки удаляются вместе с
+        ней; проведённые или оплаченные счета блокируют удаление — иначе
+        график платежей исчезает, а счета остаются висеть у родителя.
+        """
+        for contract in self:
+            moves = contract._rost_linked_moves()
+            bad = moves.filtered(
+                lambda m: m.state not in ('draft', 'cancel')
+                or m.payment_state not in ('not_paid', False)
+                or ('payment_ids' in m._fields and m.payment_ids))
+            if bad:
+                names = bad.mapped('name') or [str(m.id) for m in bad]
+                raise UserError(_(
+                    'Нельзя удалить подписку «%s»: есть проведённые или '
+                    'оплаченные счета (%s). Сначала сторнируйте/отмените '
+                    'их в Accounting.') %
+                    (contract.name, ', '.join(str(n) for n in names)))
+            moves.filtered(lambda m: m.state in ('draft', 'cancel')).unlink()
+            self.env['ir.attachment'].sudo().search([
+                ('res_model', '=', 'contract.contract'),
+                ('res_id', '=', contract.id),
+            ]).unlink()
+        return super().unlink()
+
     def _compute_doc_file_ids(self):
         for rec in self:
             rec.doc_file_ids = self.env['ir.attachment'].search([

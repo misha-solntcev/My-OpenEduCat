@@ -182,6 +182,7 @@ class SaleOrder(models.Model):
             'fees_start_date': self._school_default_fees_start(),
             'partner_id': self.partner_id.id,
             'sale_order_id': self.id,
+            'lead_id': lead.id if lead else False,
         }
         # Паспортные данные заявителя из анкеты — во вкладку «Заявитель»
         # приёмки; зачисление перенесёт их в op.parent.

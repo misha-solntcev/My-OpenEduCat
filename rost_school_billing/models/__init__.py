@@ -10,3 +10,4 @@ from . import sale_order
 from . import student
 from . import admission
 from . import crm_lead
+from . import rollback

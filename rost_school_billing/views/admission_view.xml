@@ -22,6 +22,11 @@
                         icon="fa-file-word-o"
                         invisible="state != 'done' or not student_id"
                         groups="openeducat_admission.group_op_admission_user,base.group_system"/>
+                <button name="action_rollback_enrollment" type="object"
+                        string="Отменить зачисление" class="btn-danger"
+                        invisible="not student_id and not contract_count and not entry_fee_invoice_id"
+                        groups="base.group_system,openeducat_core.group_op_back_office_admin"
+                        confirm="Будут удалены ученик, приёмка, подписки с графиком платежей, черновики счетов и созданные при зачислении аккаунты. Лид, анкета и документы сохранятся. Продолжить?"/>
             </xpath>
 
             <!-- Вкладка «Биллинг» -->
@@ -39,6 +44,8 @@
                             <field name="billing_partner_id"/>
                             <field name="sale_order_id" readonly="1"
                                    invisible="not sale_order_id"/>
+                            <field name="lead_id" readonly="1"
+                                   invisible="not lead_id"/>
                             <field name="contract_count" invisible="1"/>
                             <field name="entry_fee_invoice_id"
                                    invisible="not entry_fee_invoice_id"/>

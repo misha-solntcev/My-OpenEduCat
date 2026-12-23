@@ -61,7 +61,8 @@ class OpAdmission(models.Model):
             admission.billing_partner_id = (
                 parent or admission.student_id.partner_id)
 
-    @api.depends('student_id')
+    @api.depends('student_id', 'student_id.contract_ids',
+                 'student_id.contract_ids.payment_schedule_html')
     def _compute_contract_ids(self):
         for admission in self:
             admission.contract_ids = admission.student_id.contract_ids

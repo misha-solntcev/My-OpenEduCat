@@ -10,8 +10,16 @@
                  поля есть для ручного ввода: данные не всегда приходят
                  из веб-анкеты (принесли бумаги, продиктовали по
                  телефону). -->
+            <xpath expr="//header" position="inside">
+                <button name="action_rollback_enrollment" type="object"
+                        string="Отменить зачисление" class="btn-danger"
+                        groups="base.group_system,openeducat_core.group_op_back_office_admin"
+                        invisible="rost_enrollment_count == 0"
+                        confirm="Будут удалены ученик, приёмка, подписки с графиком платежей, черновики счетов и созданные при зачислении аккаунты. Лид, анкета и документы сохранятся. Продолжить?"/>
+            </xpath>
             <xpath expr="//notebook" position="inside">
                 <page name="student" string="Ученик">
+                    <field name="rost_enrollment_count" invisible="1"/>
                     <group>
                         <group string="Ребёнок (новый ученик)">
                             <field name="child_name"/>
