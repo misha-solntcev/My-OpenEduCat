@@ -165,10 +165,12 @@ def _rost_company_ctx(self):
 def _rost_student_ctx(self, student):
     """Токены student_* (общие: подписка/ученик/приёмка)."""
     keys = ['student_name', 'student_name_gen', 'student_learner_gen',
-            'student_birth_iso', 'student_class']
+            'student_named', 'student_birth_iso', 'student_class']
     if not student:
         return dict.fromkeys(keys, '')
-    gender = getattr(student, 'gender', '') or 'male'
+    # op.student.gender хранит 'm'/'f'/'o', а fio_case ждёт 'male'/'female'.
+    gender = {'m': 'male', 'f': 'female'}.get(
+        getattr(student, 'gender', ''), 'male')
     course = student._get_billing_course_detail().course_id
     m = re.search(r'\d+', course.name or '') if course else None
     return {
@@ -176,8 +178,11 @@ def _rost_student_ctx(self, student):
         'student_name_gen': fio_gen(student.name, gender),
         'student_learner_gen': ('ученицы' if gender == 'female'
                                 else 'ученика'),
+        'student_named': ('именуемая' if gender == 'female'
+                          else 'именуемый'),
         'student_birth_iso': date_iso(student.birth_date),
-        'student_class': m.group(0) if m else (course.name or ''),
+        'student_class': (m.group(0) if m else (course.name or ''))
+                         if course else '',
     }
 
 
