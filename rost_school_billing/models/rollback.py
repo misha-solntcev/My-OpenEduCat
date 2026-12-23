@@ -130,6 +130,10 @@ class OpAdmission(models.Model):
                 'Нельзя отменить зачисление: есть проведённые или оплаченные '
                 'счета (%s). Сначала сторнируйте/отмените их в Accounting.') %
                 ', '.join(str(n) for n in names))
+        if orders and any(o.locked for o in orders):
+            raise UserError(_(
+                'Нельзя отменить зачисление: заказ %s заблокирован. '
+                'Сначала разблокируйте его.') % orders.mapped('name')[0])
         if student:
             for model_name, label in ACADEMIC_MODELS:
                 if model_name not in self.env.registry.models:
@@ -336,12 +340,6 @@ class OpAdmission(models.Model):
             self._rost_delete_attachment_traces(
                 [('sale.order', orders.ids)])
             mail_targets.append(('sale.order', orders.ids))
-            # Подтверждённый заказ в Odoo 18 автоматически блокируется
-            # (locked), а action_cancel/UI не дают его менять. Для отката
-            # ошибочного зачисления снимаем автоблокировку и отменяем заказ.
-            locked = orders.filtered('locked')
-            if locked:
-                locked.action_unlock()
             orders.filtered(lambda o: o.state not in ('draft', 'cancel')) \
                 ._action_cancel()
             orders.unlink()
