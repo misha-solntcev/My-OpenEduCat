@@ -8,6 +8,14 @@ from . import doc_engine
 class OpAdmission(models.Model):
     _inherit = 'op.admission'
 
+    # Дата начала оплаты обязательна (решение 12.2026): менеджер
+    # выбирает её руками, автозаполнение текущей датой убрано.
+    # required на уровне поля — подсветка и «Недопустимые поля» работают
+    # на любой форме op.admission, независимо от наследования вьюх.
+    # На create() не влияет (проверяется только в UI) — приёмки,
+    # созданные программно (sale_order), валидацию зачисления проходят
+    # через проверку в enroll_student ниже.
+    fees_start_date = fields.Date(required=True)
     action_generate_doc = doc_engine.action_generate_doc
     _rost_company_ctx = doc_engine._rost_company_ctx
     _rost_student_ctx = doc_engine._rost_student_ctx
