@@ -1,6 +1,6 @@
 {
     'name': 'ROST School Access',
-    'version': '18.0.1.0.0',
+    'version': '18.0.1.1.0',
     'license': 'LGPL-3',
     'category': 'Education',
     'summary': 'Права доступа и меню для школы РОСТ: ученики, родители, учителя',

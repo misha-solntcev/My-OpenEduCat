@@ -59,7 +59,8 @@ class OpMediaQueue(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        if self.env.user.child_ids:
+        if self.env.user.child_ids and not self.env.user.has_group(
+                'openeducat_core.group_op_faculty'):
             raise UserError(
                 _('Invalid Action!\n Parent can not create '
                   'Media Queue Requests!'))
@@ -70,7 +71,8 @@ class OpMediaQueue(models.Model):
         return super(OpMediaQueue, self).create(vals_list)
 
     def write(self, vals):
-        if self.env.user.child_ids:
+        if self.env.user.child_ids and not self.env.user.has_group(
+                'openeducat_core.group_op_faculty'):
             raise UserError(
                 _('Invalid Action!\n Parent can not edit '
                   'Media Queue Requests!'))

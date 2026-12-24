@@ -59,7 +59,8 @@ class OpMediaPurchase(models.Model):
 
     @api.model_create_multi
     def create(self, vals):
-        if self.env.user.child_ids:
+        if self.env.user.child_ids and not self.env.user.has_group(
+                'openeducat_core.group_op_faculty'):
             raise ValidationError(_('Invalid Action!\n Parent can not create \
             Media Purchase Requests!'))
         for val in vals:
@@ -69,7 +70,8 @@ class OpMediaPurchase(models.Model):
         return super(OpMediaPurchase, self).create(vals)
 
     def write(self, vals):
-        if self.env.user.child_ids:
+        if self.env.user.child_ids and not self.env.user.has_group(
+                'openeducat_core.group_op_faculty'):
             raise ValidationError(_('Invalid Action!\n Parent can not edit \
             Media Purchase Requests!'))
         return super(OpMediaPurchase, self).write(vals)

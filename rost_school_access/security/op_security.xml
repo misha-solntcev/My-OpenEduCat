@@ -9,16 +9,22 @@
 
         Ученик (openeducat_core.group_op_students): read-only на свои данные.
         Учитель (group_op_faculty): видит всё, редактирует только свои записи.
-        Родитель (group_op_parent_rost): видит то же, что ученик, но по своим детям.
+        Родитель (group_op_parent_rost): самостоятельная роль (НЕ наследует
+        Ученика) — собственные read-ACL и правила на данных своих детей.
     -->
 
     <!-- ==================== ГРУППЫ ==================== -->
 
-    <!-- Родитель: наследует Student (те же меню и read-ACL), rule сужает до своих детей -->
+    <!-- Родитель: самостоятельная семейная роль. Не наследует Student:
+         наследование тянуло ученические ACL/правила на учителей-родителей
+         и сужало им рабочие данные. Собственные ACL — в
+         security/ir.model.access.csv, правила — в разделе РОДИТЕЛЬ. -->
     <record id="group_op_parent_rost" model="res.groups">
         <field name="name">Родитель</field>
         <field name="category_id" ref="openeducat_core.module_category_openeducat"/>
-        <field name="implied_ids" eval="[(4, ref('openeducat_core.group_op_students'))]"/>
+        <!-- (6,0,[]) обязателен: на существующей БД простое удаление поля из
+             XML не убрало бы материализованную связь «Родитель → Ученик». -->
+        <field name="implied_ids" eval="[(6, 0, [])]"/>
         <field name="comment">Родитель: видит данные своих детей (только чтение)</field>
     </record>
 
@@ -226,6 +232,113 @@
         <field name="perm_unlink" eval="True"/>
     </record>
 
+    <!-- ==================== ЯВНЫЕ READ-ALL ПРАВИЛА УЧИТЕЛЯ ====================
+         Групповые правила Odoo объединяются через OR. Учитель-родитель
+         остаётся в группе «Родитель» (семейные права), поэтому без явного
+         учительского read-all включённое родительское правило сузило бы
+         ему чтение рабочих данных. Эти правила повторяют фактическое
+         поведение обычного учителя (до развязки ролей у него не было
+         ограничивающего read-правила на этих моделях). -->
+    <record model="ir.rule" id="faculty_all_students_rule">
+        <field name="name">Faculty: Read All Students</field>
+        <field name="model_id" ref="openeducat_core.model_op_student"/>
+        <field name="groups" eval="[(4, ref('openeducat_core.group_op_faculty'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <record model="ir.rule" id="faculty_all_student_courses_rule">
+        <field name="name">Faculty: Read All Student Courses</field>
+        <field name="model_id" ref="openeducat_core.model_op_student_course"/>
+        <field name="groups" eval="[(4, ref('openeducat_core.group_op_faculty'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <record model="ir.rule" id="faculty_all_sessions_rule">
+        <field name="name">Faculty: Read All Sessions</field>
+        <field name="model_id" ref="openeducat_timetable.model_op_session"/>
+        <field name="groups" eval="[(4, ref('openeducat_core.group_op_faculty'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <record model="ir.rule" id="faculty_all_attendance_sheets_rule">
+        <field name="name">Faculty: Read All Attendance Sheets</field>
+        <field name="model_id" ref="openeducat_attendance.model_op_attendance_sheet"/>
+        <field name="groups" eval="[(4, ref('openeducat_core.group_op_faculty'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <record model="ir.rule" id="faculty_all_attendance_lines_rule">
+        <field name="name">Faculty: Read All Attendance Lines</field>
+        <field name="model_id" ref="openeducat_attendance.model_op_attendance_line"/>
+        <field name="groups" eval="[(4, ref('openeducat_core.group_op_faculty'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <record model="ir.rule" id="faculty_all_subject_grades_rule">
+        <field name="name">Faculty: Read All Subject Grades</field>
+        <field name="model_id" ref="openeducat_attendance.model_op_subject_grades"/>
+        <field name="groups" eval="[(4, ref('openeducat_core.group_op_faculty'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <record model="ir.rule" id="faculty_all_library_cards_rule">
+        <field name="name">Faculty: Read All Library Cards</field>
+        <field name="model_id" ref="openeducat_library.model_op_library_card"/>
+        <field name="groups" eval="[(4, ref('openeducat_core.group_op_faculty'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <record model="ir.rule" id="faculty_all_media_movements_rule">
+        <field name="name">Faculty: Read All Media Movements</field>
+        <field name="model_id" ref="openeducat_library.model_op_media_movement"/>
+        <field name="groups" eval="[(4, ref('openeducat_core.group_op_faculty'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <record model="ir.rule" id="faculty_all_users_rule">
+        <field name="name">Faculty: Read All Users</field>
+        <field name="model_id" ref="base.model_res_users"/>
+        <field name="groups" eval="[(4, ref('openeducat_core.group_op_faculty'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+
     <!-- ==================== RECORD RULES: РОДИТЕЛЬ ==================== -->
     <!-- Механика: op_parent.user_id -> юзер родителя; при создании юзера
          openeducat_parent заполняет res.users.child_ids юзерами студентов.
@@ -242,10 +355,9 @@
         <field name="perm_unlink" eval="False"/>
     </record>
 
-    <!-- Родитель видит оценки своих детей (op.subject.grades). Группа
-         «Родитель» имплисит «Ученик», поэтому без этого правила
-         student_own_grades_rule сужает выдачу до student_id.user_id =
-         user.id и родитель видит пустой дашборд успеваемости. -->
+    <!-- Родитель видит оценки своих детей (op.subject.grades). Теперь группа
+         «Родитель» самостоятельная: это правило даёт семейный read-домен,
+         а ученическое student_own_grades_rule к ней больше не применяется. -->
     <record model="ir.rule" id="parent_children_grades_rule">
         <field name="name">Parents: Own Children Grades Only</field>
         <field name="model_id" ref="openeducat_attendance.model_op_subject_grades"/>
@@ -258,9 +370,8 @@
     </record>
 
     <!-- Строки электронного дневника: родитель видит только строки
-         своих детей. Без этого правила student_no_attendance_line_rule
-         (group_op_students, которую «Родитель» имплисит) оставляет
-         родителю ноль строк. -->
+         своих детей. Правило группы «Ученик» к родителю больше не
+         применяется (роль самостоятельная). -->
     <record model="ir.rule" id="parent_children_attendance_line_rule">
         <field name="name">Parents: Own Children Attendance Lines Only</field>
         <field name="model_id" ref="openeducat_attendance.model_op_attendance_line"/>
@@ -314,6 +425,67 @@
         <field name="perm_create" eval="False"/>
         <field name="perm_unlink" eval="False"/>
     </record>
+
+    <!-- Расписание ребёнка: уроки класса ребёнка или уроки с его участием. -->
+    <record model="ir.rule" id="parent_children_session_rule">
+        <field name="name">Parents: Own Children Sessions Only</field>
+        <field name="model_id" ref="openeducat_timetable.model_op_session"/>
+        <field name="groups" eval="[(4, ref('group_op_parent_rost'))]"/>
+        <field name="domain_force">['|', ('batch_id', 'in', user.child_ids.user_line.active_batch_id.ids), ('user_ids', 'in', user.child_ids.ids)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <!-- Задания, выданные детям родителя. -->
+    <record model="ir.rule" id="parent_children_assignments_rule">
+        <field name="name">Parents: Own Children Assignments Only</field>
+        <field name="model_id" ref="openeducat_assignment.model_op_assignment"/>
+        <field name="groups" eval="[(4, ref('group_op_parent_rost'))]"/>
+        <field name="domain_force">['|', ('allocation_ids.user_id', '=', user.id), ('allocation_ids.user_id', 'in', user.child_ids.ids)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <!-- Сдачи работ только своих детей (родитель — только чтение). -->
+    <record model="ir.rule" id="parent_children_assignment_sub_lines_rule">
+        <field name="name">Parents: Own Children Assignment Submissions Only</field>
+        <field name="model_id" ref="openeducat_assignment.model_op_assignment_sub_line"/>
+        <field name="groups" eval="[(4, ref('group_op_parent_rost'))]"/>
+        <field name="domain_force">['|', ('student_id.user_id', '=', user.id), ('student_id.user_id', 'in', user.child_ids.ids)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <!-- Зачисления (класс/предметы) только своих детей. -->
+    <record model="ir.rule" id="parent_children_student_courses_rule">
+        <field name="name">Parents: Own Children Student Courses Only</field>
+        <field name="model_id" ref="openeducat_core.model_op_student_course"/>
+        <field name="groups" eval="[(4, ref('group_op_parent_rost'))]"/>
+        <field name="domain_force">['|', ('student_id.user_id', '=', user.id), ('student_id.user_id', 'in', user.child_ids.ids)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <!-- Пользователи: только своя запись и учётные записи детей. -->
+    <record model="ir.rule" id="parent_users_own_children_rule">
+        <field name="name">Parents: Own and Children Users Only</field>
+        <field name="model_id" ref="base.model_res_users"/>
+        <field name="groups" eval="[(4, ref('group_op_parent_rost'))]"/>
+        <field name="domain_force">['|', ('id', '=', user.id), ('id', 'in', user.child_ids.ids)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
 
     <!-- ==================== СИСТЕМНЫЕ МЕНЮ ODOO ==================== -->
     <!-- Убираем "Внутренний пользователь" из групп меню и оставляем

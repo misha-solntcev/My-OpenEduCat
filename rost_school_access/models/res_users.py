@@ -13,9 +13,9 @@
 # не трогаем. Админ-исключение — base.group_erp_manager: админ с ролью
 # «Ученик» сохраняет возможность менять себе фото/имя/почту.
 #
-# Группа «Родитель» (group_op_parent_rost) имплисит group_op_students, но
-# родители ИСКЛЮЧЕНЫ из гейта (решение 2026-10-29): им можно менять
-# своё фото/имя/email.
+# Родители ИСКЛЮЧЕНЫ из гейта (решение 2026-10-29): им можно менять
+# своё фото/имя/email. Учителя также исключены: учитель-родитель не должен
+# терять возможность править свой профиль из-за семейной роли/остатков групп.
 from odoo import api, fields, models
 from odoo.exceptions import AccessError
 from odoo.tools.translate import _
@@ -36,6 +36,7 @@ class Users(models.Model):
             and set(vals) & set(STUDENT_LOCKED_SELF_FIELDS)
             and self == self.env.user
             and self.env.user.has_group('openeducat_core.group_op_students')
+            and not self.env.user.has_group('openeducat_core.group_op_faculty')
             and not self.env.user.has_group('rost_school_access.group_op_parent_rost')
             and not self.env.user.has_group('base.group_erp_manager')
         ):
@@ -64,6 +65,7 @@ class Users(models.Model):
         for user in self:
             user.rost_self_edit_locked = (
                 user.has_group('openeducat_core.group_op_students')
+                and not user.has_group('openeducat_core.group_op_faculty')
                 and not user.has_group('rost_school_access.group_op_parent_rost')
                 and not user.has_group('base.group_erp_manager')
             )

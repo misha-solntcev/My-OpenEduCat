@@ -234,13 +234,15 @@ class OpSubjectRegistration(models.Model):
 
     @api.model_create_multi
     def create(self, vals):
-        if self.env.user.child_ids:
+        if self.env.user.child_ids and not self.env.user.has_group(
+                'openeducat_core.group_op_faculty'):
             raise ValidationError(_('Invalid Action!\n Parent can not \
             create Subject Registration!'))
         return super(OpSubjectRegistration, self).create(vals)
 
     def write(self, vals):
-        if self.env.user.child_ids:
+        if self.env.user.child_ids and not self.env.user.has_group(
+                'openeducat_core.group_op_faculty'):
             raise ValidationError(_('Invalid Action!\n Parent can not edit \
             Subject Registration!'))
         return super(OpSubjectRegistration, self).write(vals)

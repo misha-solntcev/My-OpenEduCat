@@ -38,6 +38,7 @@ class Partner(models.Model):
         return (
             self == user.partner_id
             and user.has_group('openeducat_core.group_op_students')
+            and not user.has_group('openeducat_core.group_op_faculty')
             and not user.has_group('rost_school_access.group_op_parent_rost')
             and not user.has_group('base.group_erp_manager')
         )
