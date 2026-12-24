@@ -41,10 +41,6 @@ class SaleOrder(models.Model):
             ('sale_order_template_id', '=', self.sale_order_template_id.id),
         ], limit=1)
 
-    def _school_default_fees_start(self):
-        """Старт оплаты — дата поступления (секретарь может поправить)."""
-        return fields.Date.context_today(self)
-
     def _school_find_register(self, course):
         today = fields.Date.context_today(self)
         regs = self.env['op.admission.register'].search([
@@ -179,7 +175,6 @@ class SaleOrder(models.Model):
             'prev_institute_id': lead.child_current_school or '',
             'relationship_id': lead.child_parent_relationship_id.id or False,
             'application_date': fields.Date.context_today(self),
-            'fees_start_date': self._school_default_fees_start(),
             'partner_id': self.partner_id.id,
             'sale_order_id': self.id,
             'lead_id': lead.id if lead else False,

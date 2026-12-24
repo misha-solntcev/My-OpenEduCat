@@ -43,6 +43,12 @@ class OpAdmission(models.Model):
     # Заявитель надо сохранить ДО вызова super(): enroll_student ядра
     # перезаписывает partner_id приёмки партнёром ученика.
     def enroll_student(self):
+        for admission in self:
+            if not admission.fees_start_date:
+                raise UserError(_(
+                    'Не указана дата начала оплаты. Заполните её на '
+                    'вкладке «Прочая информация» приёмки и повторите '
+                    'зачисление.'))
         applicants = {a.id: a.partner_id for a in self}
         res = super().enroll_student()
         for admission in self:
