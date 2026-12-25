@@ -61,7 +61,7 @@
                 <page string="Договор" name="rost_doc35"
                       invisible="not sale_order_template_id">
                     <field name="doc_clause35"
-                           placeholder="Условия п. 3.5 договора — из шаблона КП; здесь можно поправить в этом КП."/>
+                           placeholder="Условия п. 3.8 договора — из шаблона КП; здесь можно поправить в этом КП."/>
                 </page>
             </xpath>
         </field>

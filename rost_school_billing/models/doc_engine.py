@@ -178,8 +178,9 @@ def _rost_student_ctx(self, student):
         'student_name_gen': fio_gen(student.name, gender),
         'student_learner_gen': ('ученицы' if gender == 'female'
                                 else 'ученика'),
-        'student_named': ('именуемая' if gender == 'female'
-                          else 'именуемый'),
+        # Род. падеж: «... ученицы 8 класса, именуемой в дальнейшем ...»
+        'student_named': ('именуемой' if gender == 'female'
+                          else 'именуемого'),
         'student_birth_iso': date_iso(student.birth_date),
         'student_class': (m.group(0) if m else (course.name or ''))
                          if course else '',
